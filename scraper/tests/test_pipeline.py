@@ -98,3 +98,33 @@ def test_failed_run_preserves_previous_files(tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, "DATASET_FILES", ["faculty.json"])
     assert load_previous(target)["faculty"] == [{"id": "keep"}]
     assert json.loads(before) == [{"id": "keep"}]
+
+
+def test_related_topics_from_cooccurrence_excludes_hierarchy():
+    from extract_keywords import related_by_cooccurrence
+    from taxonomy import children_map
+
+    rels = []
+    for i in range(5):
+        for k in ("cv", "healthcare_ai" , "ai"):
+            rels.append({"keyword_id": k, "faculty_id": f"f{i}", "interests": ["x"], "publication_ids": [], "project_ids": []})
+    rel = related_by_cooccurrence(rels, children_map())
+    assert "ai" not in rel["cv"], "parents are not 'related'"
+    assert set(rel["cv"]) <= {"healthcare_ai"}
+
+
+def test_redact_api_key():
+    from http_client import redact
+    assert "secret" not in redact("https://api.openalex.org/works?filter=x&api_key=secret&page=2")
+
+
+def test_skip_enrichment_carries_forward_openalex():
+    from run_scraper import carry_forward_enrichment
+    prev = {"faculty": [{"id": "f1", "openalex": {"author_id": "A1", "match_confidence": "orcid"}}],
+            "publications": [
+                {"id": "p1", "title": "Ext paper", "sources": ["openalex"], "faculty_ids": ["f1"], "source_urls": ["https://openalex.org/W1"]},
+                {"id": "p2", "title": "Profile paper", "sources": ["aust_profile"], "doi": "10.1/x", "faculty_ids": ["f1"], "source_urls": ["u"]},
+                {"id": "p3", "title": "Removed paper", "sources": ["aust_profile"], "doi": "10.1/y", "faculty_ids": ["f1"], "source_urls": ["u"]}]}
+    matches, pairs = carry_forward_enrichment(prev, {"f1": [{"title": "Profile paper"}]})
+    assert matches["f1"]["author_id"] == "A1"
+    assert sorted(p["id"] for _, p in pairs) == ["p1", "p2"]

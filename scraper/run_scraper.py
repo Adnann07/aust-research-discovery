@@ -17,7 +17,7 @@ import enrich_crossref
 import enrich_openalex
 import enrich_semantic_scholar
 import scraper_config as cfg
-from detect_changes import diff
+from detect_changes import content_hash, diff
 from discover_departments import build_departments, discover_directories
 from export_json import load_previous, write_atomic
 from extract_keywords import build_keyword_index
@@ -26,7 +26,8 @@ from normalize_data import FacultyIndex, finalize_faculty, link_projects, merge_
 from scrape_airg import project_status, scrape_projects
 from scrape_faculty import scrape_department
 from scrape_publications import scrape_rpo_publications
-from text_utils import now_iso
+from taxonomy import CONCEPTS
+from text_utils import now_iso, title_key
 
 log = logging.getLogger("run")
 
@@ -38,6 +39,27 @@ def setup_logging() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         handlers=[logging.StreamHandler(), logging.FileHandler(cfg.LOG_DIR / "last_run.log", mode="w")],
     )
+
+
+def carry_forward_enrichment(previous: dict, profile_pubs: dict[str, list[dict]]) -> tuple[dict, list]:
+    """When enrichment is skipped or fails, reuse last run's OpenAlex links and metadata instead of dropping them."""
+    fac_ids = {f["id"] for f in previous.get("faculty", [])} & set(profile_pubs)
+    matches = {f["id"]: {"author_id": f["openalex"]["author_id"], "confidence": f["openalex"]["match_confidence"]}
+               for f in previous.get("faculty", []) if f.get("openalex") and f["id"] in fac_ids}
+    current_titles = {title_key(p["title"]) for pubs in profile_pubs.values() for p in pubs}
+    pairs = []
+    for p in previous.get("publications", []):
+        if "openalex" in p.get("sources", []):
+            src = "openalex"
+        elif (p.get("doi") or p.get("abstract")) and title_key(p["title"]) in current_titles:
+            src = "aust_profile"
+        else:
+            continue
+        rec = dict(p, source=src, source_url=(p.get("source_urls") or [None])[0],
+                   keywords_source=[CONCEPTS[k]["label"] for k in p.get("keywords", []) if k in CONCEPTS])
+        for fid in [f for f in p.get("faculty_ids", []) if f in fac_ids] or [None]:
+            pairs.append((fid, rec))
+    return matches, pairs
 
 
 def run(offline: bool = False, skip_enrichment: bool = False, dry_run: bool = False, departments: list[str] | None = None) -> int:
@@ -103,7 +125,12 @@ def run(offline: bool = False, skip_enrichment: bool = False, dry_run: bool = Fa
     rpo_pubs, rpo_report = scrape_rpo_publications(client)
     report["rpo_publications"] = rpo_report
     if not rpo_report["ok"]:
-        rpo_pubs = [dict(p, source="aust_rpo", authors=p.get("authors", [])) for p in prev_pubs if "aust_rpo" in p.get("sources", [])]
+        rpo_pubs = [
+            dict(p, source="aust_rpo", authors=p.get("authors", []),
+                 grant_project_id=(p.get("project_ids") or [None])[0],
+                 source_url=next((u for u in p.get("source_urls", []) if u.startswith(cfg.RPO_PUBLICATIONS_URL)), cfg.RPO_PUBLICATIONS_URL))
+            for p in prev_pubs if "aust_rpo" in p.get("sources", [])
+        ]
     profile_pubs = {f["id"]: f.get("_publications", []) for f in faculty}
     oa_matches, oa_pairs, enrich_report = {}, [], {}
     if not skip_enrichment:
@@ -111,6 +138,10 @@ def run(offline: bool = False, skip_enrichment: bool = False, dry_run: bool = Fa
         flat_profile = [p for pubs in profile_pubs.values() for p in pubs]
         enrich_report["crossref"] = enrich_crossref.enrich(client, flat_profile)
         enrich_report["semantic_scholar"] = enrich_semantic_scholar.enrich(client, flat_profile)
+    if skip_enrichment or (enrich_report.get("openalex") or {}).get("error"):
+        oa_matches, carried = carry_forward_enrichment(previous, profile_pubs)
+        oa_pairs += carried
+        enrich_report["carried_forward_from_previous"] = len(carried)
     report["enrichment"] = enrich_report
     entries = [(None, {**p, "source": "manual"}) for p in []]
     for v in overrides.get("verified_publications", []):
@@ -149,7 +180,8 @@ def run(offline: bool = False, skip_enrichment: bool = False, dry_run: bool = Fa
     from validate_data import validate
 
     errors = validate(datasets, previous)
-    changed = any(c["added"] or c["modified"] or c["removed"] for c in (fac_changes, pub_changes, proj_changes))
+    changed = any(c["added"] or c["modified"] or c["removed"] for c in (fac_changes, pub_changes, proj_changes)) or any(
+        content_hash({"v": datasets[k]}) != content_hash({"v": previous.get(k)}) for k in ("departments", "research_keywords", "research_relationships"))
     scrape_errors = len(report["errors"]) + sum(1 for s in proj_report["sources"].values() if not s["ok"]) + (0 if rpo_report["ok"] else 1)
     report.update(finished_at=now_iso(), validation_errors=errors[:200], review_flags=review, http=client.stats, request_counts=client.request_counts,
                   changes={"faculty": fac_changes, "publications": pub_changes, "projects": proj_changes})

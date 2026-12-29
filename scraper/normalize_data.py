@@ -86,8 +86,9 @@ def merge_publications(entries: list[tuple[str | None, dict]], index: FacultyInd
         rec["keywords_source"] = sorted(set(rec["keywords_source"]) | {k for k in raw.get("keywords_source") or [] if k})
         if src not in rec["sources"]:
             rec["sources"].append(src)
-        if raw.get("source_url") and raw["source_url"] not in rec["source_urls"]:
-            rec["source_urls"].append(raw["source_url"])
+        for url in [raw.get("source_url"), *(raw.get("source_urls") or [])]:
+            if url and url not in rec["source_urls"]:
+                rec["source_urls"].append(url)
         if rec["doi"]:
             doi_to_id[rec["doi"]] = pid
         if src in ("aust_profile", "aust_rpo"):
