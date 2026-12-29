@@ -41,12 +41,23 @@ def _params(extra: dict) -> dict:
 
 
 def _paged(client: HttpClient, budget: Budget, path: str, params: dict, max_pages: int = 60) -> list[dict]:
-    out, cursor, pages = [], "*", 0
-    while cursor and pages < max_pages and budget.take():
-        data = client.get_json(f"{API}{path}", params=_params({**params, "per-page": 200, "cursor": cursor}), ttl_hours=cfg.API_CACHE_TTL_HOURS)
-        out += data.get("results", [])
-        cursor = (data.get("meta") or {}).get("next_cursor")
+    """Cursor paging needs an API key; without one, use basic page= paging (OpenAlex caps it at 10,000 results)."""
+    out, pages = [], 0
+    use_cursor = bool(cfg.OPENALEX_API_KEY)
+    cursor: str | None = "*"
+    while pages < max_pages and budget.take():
+        paging = {"cursor": cursor} if use_cursor else {"page": pages + 1}
+        data = client.get_json(f"{API}{path}", params=_params({**params, "per-page": 200, **paging}), ttl_hours=cfg.API_CACHE_TTL_HOURS)
+        results = data.get("results", [])
+        out += results
         pages += 1
+        meta = data.get("meta") or {}
+        if use_cursor:
+            cursor = meta.get("next_cursor")
+            if not cursor:
+                break
+        elif len(results) < 200 or pages * 200 >= min(meta.get("count") or 0, 10_000):
+            break
     return out
 
 

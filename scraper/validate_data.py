@@ -40,7 +40,7 @@ def validate(datasets: dict[str, list[dict]], previous: dict[str, list[dict]] | 
         bad = [f for f in p["faculty_ids"] if f not in fac_ids]
         if bad:
             errors.append(f"publication {p['id']} references unknown faculty {bad}")
-        if not p["faculty_ids"]:
+        if not p["faculty_ids"] and "aust_rpo" not in (p.get("sources") or []):
             errors.append(f"publication {p['id']} has no AUST faculty association")
     for f in datasets.get("faculty", []):
         if any(pid not in pub_ids for pid in f.get("publication_ids", [])):

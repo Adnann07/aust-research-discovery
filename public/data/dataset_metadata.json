@@ -1,0 +1,81 @@
+{
+ "last_successful_sync": "2026-12-29T16:48:35+00:00",
+ "last_attempted_sync": "2026-12-29T16:47:55+00:00",
+ "status": "success",
+ "counts": {
+  "faculty": 449,
+  "publications": 5313,
+  "airg_projects": 97,
+  "asrg_projects": 24,
+  "departments_covered": 9,
+  "departments_total": 10,
+  "research_keywords": 119,
+  "faculty_with_openalex": 296,
+  "publications_official": 4431,
+  "publications_external": 882,
+  "publications_manual": 0
+ },
+ "changes": {
+  "new_records": 5883,
+  "modified_records": 0,
+  "removed_records": 0,
+  "detail": {
+   "faculty": {
+    "added": 449,
+    "modified": 0,
+    "removed": 0,
+    "unchanged": 0
+   },
+   "publications": {
+    "added": 5313,
+    "modified": 0,
+    "removed": 0,
+    "unchanged": 0
+   },
+   "projects": {
+    "added": 121,
+    "modified": 0,
+    "removed": 0,
+    "unchanged": 0
+   }
+  }
+ },
+ "scraping_errors": 0,
+ "preserved_from_previous_run": {
+  "faculty": 0
+ },
+ "records_flagged_for_review": 58,
+ "sources": {
+  "aust_website": "https://aust.edu",
+  "airg": "https://aust.edu/rpo/airg_projects",
+  "asrg": "https://aust.edu/rpo/asrg_projects",
+  "rpo_publications": "https://aust.edu/rpo/publications",
+  "openalex": "https://openalex.org",
+  "crossref": "https://www.crossref.org"
+ },
+ "limitations": [
+  "Faculty of Education: no faculty listed on the official directory"
+ ],
+ "enrichment": {
+  "openalex": {
+   "enabled": true,
+   "requests": 46,
+   "author_matches": 296,
+   "works": 4032,
+   "profile_pubs_enriched": 2518,
+   "error": null
+  },
+  "crossref": {
+   "enabled": true,
+   "requests": 600,
+   "enriched": 139,
+   "errors": 0
+  },
+  "semantic_scholar": {
+   "enabled": false,
+   "requests": 0,
+   "enriched": 0,
+   "errors": 0
+  }
+ }
+}

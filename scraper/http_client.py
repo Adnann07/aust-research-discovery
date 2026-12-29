@@ -123,8 +123,7 @@ class HttpClient:
                 if r.status_code == 429 or r.status_code >= 500:
                     raise FetchError(f"HTTP {r.status_code} for {url}")
                 if r.status_code >= 400:
-                    self.stats["errors"] += 1
-                    raise FetchError(f"HTTP {r.status_code} for {url}")
+                    raise FetchError(f"HTTP {r.status_code} for {r.url[:300]}: {r.text[:200]}")
                 r.encoding = r.encoding or "utf-8"
                 resp = Response(r.url, r.status_code, r.text, False)
                 self._write_cache(key, resp)
