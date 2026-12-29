@@ -128,3 +128,13 @@ def test_skip_enrichment_carries_forward_openalex():
     matches, pairs = carry_forward_enrichment(prev, {"f1": [{"title": "Profile paper"}]})
     assert matches["f1"]["author_id"] == "A1"
     assert sorted(p["id"] for _, p in pairs) == ["p1", "p2"]
+
+
+def test_carry_forward_drops_profile_links_removed_by_faculty():
+    from run_scraper import carry_forward_enrichment
+    prev = {"faculty": [{"id": "f1"}, {"id": "f2"}],
+            "publications": [{"id": "p", "title": "Shared paper", "sources": ["aust_profile"], "doi": "10.1/x",
+                              "keywords": ["blockchain"], "faculty_ids": ["f1", "f2"], "source_urls": ["u"]}]}
+    _, pairs = carry_forward_enrichment(prev, {"f1": [{"title": "Shared paper"}], "f2": []})
+    assert [fid for fid, _ in pairs] == ["f1"]
+    assert pairs[0][1]["keywords_source"] == [] and pairs[0][1]["explicit_keyword_ids"] == ["blockchain"]

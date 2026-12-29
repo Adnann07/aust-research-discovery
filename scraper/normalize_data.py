@@ -83,6 +83,7 @@ def merge_publications(entries: list[tuple[str | None, dict]], index: FacultyInd
                 rec[field] = raw[field]
         if raw.get("authors") and (better or not rec["authors"]):
             rec["authors"] = [a for a in raw["authors"] if a]
+        rec["explicit_keyword_ids"] = sorted(set(rec.get("explicit_keyword_ids", [])) | set(raw.get("explicit_keyword_ids") or []))
         rec["keywords_source"] = sorted(set(rec["keywords_source"]) | {k for k in raw.get("keywords_source") or [] if k})
         if src not in rec["sources"]:
             rec["sources"].append(src)

@@ -65,6 +65,8 @@ def build_keyword_index(faculty: list[dict], publications: list[dict], projects:
         kws = extract(p["title"])
         for cid in extract(" ".join(p.get("keywords_source") or [])):
             kws.setdefault(cid, "explicit")
+        for cid in p.get("explicit_keyword_ids") or []:
+            kws.setdefault(cid, "explicit")
         abstract_kws = extract(p.get("abstract"))
         p["keywords"] = sorted(kws)
         p["keyword_sources"] = {cid: ("title" if cid in kws else "abstract") for cid in set(kws) | set(abstract_kws)}

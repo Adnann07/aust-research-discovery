@@ -20,13 +20,12 @@ import scraper_config as cfg
 from detect_changes import content_hash, diff
 from discover_departments import build_departments, discover_directories
 from export_json import load_previous, write_atomic
-from extract_keywords import build_keyword_index
+from extract_keywords import build_keyword_index, extract
 from http_client import HttpClient
 from normalize_data import FacultyIndex, finalize_faculty, link_projects, merge_publications
 from scrape_airg import project_status, scrape_projects
 from scrape_faculty import scrape_department
 from scrape_publications import scrape_rpo_publications
-from taxonomy import CONCEPTS
 from text_utils import now_iso, title_key
 
 log = logging.getLogger("run")
@@ -46,7 +45,8 @@ def carry_forward_enrichment(previous: dict, profile_pubs: dict[str, list[dict]]
     fac_ids = {f["id"] for f in previous.get("faculty", [])} & set(profile_pubs)
     matches = {f["id"]: {"author_id": f["openalex"]["author_id"], "confidence": f["openalex"]["match_confidence"]}
                for f in previous.get("faculty", []) if f.get("openalex") and f["id"] in fac_ids}
-    current_titles = {title_key(p["title"]) for pubs in profile_pubs.values() for p in pubs}
+    titles_by_fac = {fid: {title_key(p["title"]) for p in pubs} for fid, pubs in profile_pubs.items()}
+    current_titles = set().union(*titles_by_fac.values()) if titles_by_fac else set()
     pairs = []
     for p in previous.get("publications", []):
         if "openalex" in p.get("sources", []):
@@ -55,9 +55,11 @@ def carry_forward_enrichment(previous: dict, profile_pubs: dict[str, list[dict]]
             src = "aust_profile"
         else:
             continue
-        rec = dict(p, source=src, source_url=(p.get("source_urls") or [None])[0],
-                   keywords_source=[CONCEPTS[k]["label"] for k in p.get("keywords", []) if k in CONCEPTS])
-        for fid in [f for f in p.get("faculty_ids", []) if f in fac_ids] or [None]:
+        rec = dict(p, source=src, source_url=(p.get("source_urls") or [None])[0], keywords_source=[],
+                   explicit_keyword_ids=sorted(set(p.get("keywords", [])) - set(extract(p["title"]))))
+        linked = [f for f in p.get("faculty_ids", []) if f in fac_ids
+                  and (src == "openalex" or title_key(p["title"]) in titles_by_fac.get(f, ()))]
+        for fid in linked or [None]:
             pairs.append((fid, rec))
     return matches, pairs
 
@@ -157,6 +159,7 @@ def run(offline: bool = False, skip_enrichment: bool = False, dry_run: bool = Fa
     keywords, relationships = build_keyword_index(faculty, publications, projects)
     for p in publications:
         p.pop("keywords_source", None)
+        p.pop("explicit_keyword_ids", None)
 
     # 5. Change detection ----------------------------------------------------------
     now = now_iso()
