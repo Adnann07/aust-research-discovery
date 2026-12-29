@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import logging
 import time
 import urllib.robotparser
@@ -15,6 +16,10 @@ import requests
 import scraper_config as cfg
 
 log = logging.getLogger("http")
+
+
+def redact(url: str) -> str:
+    return re.sub(r"(?i)([?&](?:api_key|apikey|key|token)=)[^&]+", r"\1REDACTED", url)
 
 
 class FetchError(Exception):
@@ -63,7 +68,7 @@ class HttpClient:
     def _write_cache(self, key: str, resp: Response) -> None:
         path = self._cache_path(key)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"url": resp.url, "status": resp.status, "text": resp.text, "fetched_at": time.time()}))
+        path.write_text(json.dumps({"url": redact(resp.url), "status": resp.status, "text": resp.text, "fetched_at": time.time()}))
 
     def _allowed(self, url: str) -> bool:
         parsed = urlparse(url)
@@ -123,7 +128,7 @@ class HttpClient:
                 if r.status_code == 429 or r.status_code >= 500:
                     raise FetchError(f"HTTP {r.status_code} for {url}")
                 if r.status_code >= 400:
-                    raise FetchError(f"HTTP {r.status_code} for {r.url[:300]}: {r.text[:200]}")
+                    raise FetchError(f"HTTP {r.status_code} for {redact(r.url)[:300]}: {r.text[:200]}")
                 r.encoding = r.encoding or "utf-8"
                 resp = Response(r.url, r.status_code, r.text, False)
                 self._write_cache(key, resp)
