@@ -65,7 +65,7 @@ def extract_doi(text: str | None) -> str | None:
     m = DOI_RE.search(text)
     if not m:
         return None
-    doi = m.group(0).rstrip(".,;)")
+    doi = re.split(r"[?#\s]", m.group(0))[0].rstrip(".,;)")
     return doi.lower()
 
 
