@@ -54,7 +54,8 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(data), { headers })
   }
 
-  const studentId = typeof body.student_id === 'string' ? body.student_id.replace(/[\s.\-_/]/g, '') : ''
+  let studentId = typeof body.student_id === 'string' ? body.student_id.replace(/[\s.\-_/]/g, '') : ''
+  if (/^20\d{9}$/.test(studentId)) studentId = studentId.slice(2)
   if (!ID_RE.test(studentId)) return new Response(JSON.stringify({ error: 'invalid student id' }), { status: 400, headers })
   const hash = await hmacHex(secret, studentId)
   const isSearch = body.action === 'search'

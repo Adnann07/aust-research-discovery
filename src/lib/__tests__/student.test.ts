@@ -16,6 +16,7 @@ describe('student identification', () => {
     expect(normalizeStudentId('200104123')).toBe('200104123')
     expect(normalizeStudentId('20.01.04.123')).toBe('200104123')
     expect(normalizeStudentId('2001041234')).toBeNull()
+    expect(normalizeStudentId('2020.01.04.123')).toBe('200104123')
     expect(normalizeStudentId('abc')).toBeNull()
     expect(normalizeStudentId('200304123')).toBeNull()
   })
