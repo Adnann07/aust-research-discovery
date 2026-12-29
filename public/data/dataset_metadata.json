@@ -1,6 +1,6 @@
 {
- "last_successful_sync": "2026-12-29T16:48:35+00:00",
- "last_attempted_sync": "2026-12-29T16:47:55+00:00",
+ "last_successful_sync": "2026-12-29T16:58:23+00:00",
+ "last_attempted_sync": "2026-12-29T16:57:43+00:00",
  "status": "success",
  "counts": {
   "faculty": 449,
@@ -16,27 +16,27 @@
   "publications_manual": 0
  },
  "changes": {
-  "new_records": 5883,
+  "new_records": 0,
   "modified_records": 0,
   "removed_records": 0,
   "detail": {
    "faculty": {
-    "added": 449,
+    "added": 0,
     "modified": 0,
     "removed": 0,
-    "unchanged": 0
+    "unchanged": 449
    },
    "publications": {
-    "added": 5313,
+    "added": 0,
     "modified": 0,
     "removed": 0,
-    "unchanged": 0
+    "unchanged": 5313
    },
    "projects": {
-    "added": 121,
+    "added": 0,
     "modified": 0,
     "removed": 0,
-    "unchanged": 0
+    "unchanged": 121
    }
   }
  },

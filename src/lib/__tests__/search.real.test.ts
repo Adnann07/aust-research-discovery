@@ -64,6 +64,14 @@ describe.skipIf(!hasData)('search over real AUST data', () => {
     }
   })
 
+  it('related-topic toggle expands the query', () => {
+    const off = engine.search(['Machine Learning'], { ...DEFAULT_OPTIONS, includeRelated: false })
+    const on = engine.search(['Machine Learning'], { ...DEFAULT_OPTIONS, includeRelated: true })
+    const related = on.resolved[0].concepts.filter((c) => c.matchType === 'related')
+    expect(related.length).toBeGreaterThan(0)
+    expect(on.results.length).toBeGreaterThanOrEqual(off.results.length)
+  })
+
   it('tolerates misspellings', () => {
     expect(engine.search(['machine lerning']).results.length).toBeGreaterThan(0)
   })
