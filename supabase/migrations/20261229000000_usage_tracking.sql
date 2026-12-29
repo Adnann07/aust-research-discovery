@@ -72,7 +72,8 @@ as $$
         where day > current_date - 7 group by day) x),
     'top_topics', (select coalesce(json_agg(t), '[]'::json) from (
         select lower(topic) as topic, count(*) as count from topic_searches
-        where created_at > now() - interval '7 days' group by lower(topic) order by count(*) desc limit 20) t)
+        where created_at > now() - interval '7 days' group by lower(topic)
+        having count(*) >= 5 order by count(*) desc limit 20) t)
   );
 $$;
 revoke all on function public.usage_summary() from public, anon, authenticated;
