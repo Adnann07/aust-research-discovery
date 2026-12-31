@@ -66,7 +66,7 @@ function authErrorMessage(err: { message?: string; status?: number } | null) {
   const msg = err?.message ?? 'Something went wrong. Please try again.'
   if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a while and try again.'
   if (/invalid login credentials/i.test(msg)) return 'Wrong email or password.'
-  if (/already registered|already exists/i.test(msg)) return 'An account with this email already exists. Sign in instead.'
+  if (/^user already registered$/i.test(msg)) return 'An account with this email already exists. Sign in instead.'
   return msg
 }
 
