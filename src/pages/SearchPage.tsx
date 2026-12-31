@@ -275,7 +275,7 @@ export function SearchPage() {
               </Card>
             )}
             {results.slice(0, limit).map((r, i) => (
-              <FacultyCard key={r.faculty.id} result={r} rank={i + 1} />
+              <FacultyCard key={r.faculty.id} result={r} rank={i + 1} showPaperCount={ev.publications} />
             ))}
             {results.length > limit && (
               <div className="text-center">
