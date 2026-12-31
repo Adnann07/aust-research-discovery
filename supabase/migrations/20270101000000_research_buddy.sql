@@ -49,8 +49,11 @@ create or replace function public.is_verified_member() returns boolean
 language sql stable security definer set search_path = public, auth as
 $$
   select exists (
-    select 1 from public.student_profiles p join auth.users u on u.id = p.id
+    select 1 from public.student_profiles p
+    join public.student_private s on s.id = p.id
+    join auth.users u on u.id = p.id
     where p.id = auth.uid() and not p.is_suspended and u.email_confirmed_at is not null
+      and lower(u.email) = s.institutional_email
   )
 $$;
 
