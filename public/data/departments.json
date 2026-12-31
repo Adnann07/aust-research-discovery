@@ -7,6 +7,5 @@
 {"id":"IPE","code":"IPE","name":"Industrial and Production Engineering (MPE)","faculty_group":"Faculty of Engineering","home_url":"https://aust.edu/mpe","directory_urls":["https://aust.edu/mpe/faculty_members_ipe"],"faculty_count":58,"directory_status":"ok"},
 {"id":"TE","code":"TE","name":"Textile Engineering","faculty_group":"Faculty of Engineering","home_url":"https://aust.edu/te","directory_urls":["https://aust.edu/te/faculty_members"],"faculty_count":38,"directory_status":"ok"},
 {"id":"AS","code":"AS","name":"Arts and Sciences","faculty_group":"Faculty of Arts and Sciences","home_url":"https://aust.edu/as","directory_urls":["https://aust.edu/as/faculty_members"],"faculty_count":43,"directory_status":"ok"},
-{"id":"SOB","code":"SOB","name":"School of Business","faculty_group":"Faculty of Business and Social Sciences","home_url":"https://aust.edu/sob","directory_urls":["https://aust.edu/sob/faculty_members"],"faculty_count":17,"directory_status":"ok"},
-{"id":"ED","code":"ED","name":"Faculty of Education","faculty_group":"Faculty of Education","home_url":"https://aust.edu/ed","directory_urls":["https://aust.edu/ed/faculty_members"],"faculty_count":0,"directory_status":"no_faculty_listed"}
+{"id":"SOB","code":"SOB","name":"School of Business","faculty_group":"Faculty of Business and Social Sciences","home_url":"https://aust.edu/sob","directory_urls":["https://aust.edu/sob/faculty_members"],"faculty_count":17,"directory_status":"ok"}
 ]
