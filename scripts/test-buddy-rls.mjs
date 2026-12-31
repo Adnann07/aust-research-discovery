@@ -67,6 +67,10 @@ try {
   const M = await makeUser('m', `${sidBase}004`)
   const N = await makeUser('noprofile', null, false)
   await admin.from('student_profiles').update({ is_moderator: true }).eq('id', M.id)
+  ok(Boolean((await M.client.rpc('moderate_post', { post: '00000000-0000-0000-0000-000000000000', removed: true })).error), 'moderator flag alone (not unlocked) grants nothing')
+  ok((await M.client.rpc('unlock_moderation', { password: 'definitely-wrong' })).data === null, 'wrong admin password does not unlock')
+  ok(Boolean((await B.client.rpc('unlock_moderation', { password: 'x' })).error), 'non-moderators cannot try the admin password')
+  await admin.from('moderator_unlocks').update({ unlocked_until: new Date(Date.now() + 3600e3).toISOString() }).eq('id', M.id)
 
   const dupId = await anon.auth.signInWithOtp({ email: `rls-test-dup-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: `${sidBase}001`, department: 'CSE' } } })
   ok(Boolean(dupId.error) && /already registered/i.test(dupId.error.message), 'sign-up rejected for already-used student ID', dupId.error?.message)

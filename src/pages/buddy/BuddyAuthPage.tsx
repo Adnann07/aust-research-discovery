@@ -90,7 +90,7 @@ function RegisterForm({ onSent }: { onSent: (email: string) => void }) {
     const email = normalizeInstitutionalEmail(form.email)
     const sid = normalizeBuddyStudentId(form.studentId)
     if (form.fullName.trim().length < 2) errs.fullName = 'Enter your full name.'
-    if (!sid) errs.studentId = 'Enter your 9-digit AUST student ID.'
+    if (!sid) errs.studentId = 'Enter your AUST student ID (9 or 11 digits).'
     if (!email) errs.email = `Use your AUST institutional email ending in @${BUDDY_EMAIL_DOMAIN}.`
     if (!form.department) errs.department = 'Choose your department.'
     setErrors(errs)

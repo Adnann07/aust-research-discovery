@@ -249,6 +249,20 @@ export async function reportContent(target: { postId?: string; commentId?: strin
   check(await db().from('content_reports').insert({ post_id: target.postId ?? null, comment_id: target.commentId ?? null, reason: reason.trim() }))
 }
 
+/** True when the signed-in moderator has unlocked moderation with the admin password. */
+export async function moderationUnlocked(): Promise<boolean> {
+  return Boolean(check(await db().rpc('is_moderator')))
+}
+
+/** Returns false for a wrong password. */
+export async function unlockModeration(password: string): Promise<boolean> {
+  return Boolean(check(await db().rpc('unlock_moderation', { password })))
+}
+
+export async function lockModeration() {
+  check(await db().rpc('lock_moderation'))
+}
+
 export async function listReports(): Promise<Report[]> {
   const reports = check(await db().from('content_reports').select('*').eq('status', 'open').order('created_at', { ascending: false })) as Report[]
   const ids = reports.map((r) => r.comment_id).filter((x): x is string => Boolean(x))

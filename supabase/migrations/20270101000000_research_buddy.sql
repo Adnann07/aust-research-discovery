@@ -10,7 +10,7 @@ alter table public.buddy_settings enable row level security;
 revoke all on public.buddy_settings from anon, authenticated;
 insert into public.buddy_settings (key, value) values
   ('email_domain', 'aust.edu'),
-  ('student_id_pattern', '^[0-9]{9}$'),
+  ('student_id_pattern', '^([0-9]{9}|[0-9]{11})$'),
   ('max_posts_per_hour', '5'),
   ('max_comments_per_10min', '20')
 on conflict (key) do nothing;
@@ -57,9 +57,23 @@ $$
   )
 $$;
 
+-- Moderator powers need the profile flag plus a recent unlock with the admin password
+-- (bcrypt hash stored out of band as buddy_settings.admin_password_hash).
+create table if not exists public.moderator_unlocks (
+  id uuid primary key references public.student_profiles(id) on delete cascade,
+  unlocked_until timestamptz,
+  failed_attempts int not null default 0,
+  last_failed_at timestamptz
+);
+alter table public.moderator_unlocks enable row level security;
+revoke all on public.moderator_unlocks from anon, authenticated;
+
 create or replace function public.is_moderator() returns boolean
 language sql stable security definer set search_path = public as
-$$ select exists (select 1 from public.student_profiles where id = auth.uid() and is_moderator and not is_suspended) $$;
+$$ select exists (
+    select 1 from public.student_profiles p join public.moderator_unlocks u on u.id = p.id
+    where p.id = auth.uid() and p.is_moderator and not p.is_suspended and u.unlocked_until > now()
+  ) $$;
 
 -- Sign-up validation (Supabase Auth "before user created" hook) --------------------------------------
 create or replace function public.buddy_email_allowed(email text) returns boolean
@@ -480,3 +494,43 @@ grant execute on function public.set_comment_hidden(uuid, boolean), public.moder
   public.search_research_posts(text, text[], text[], text[], text[], timestamptz, int, int) to authenticated;
 revoke execute on function public.is_verified_member(), public.is_moderator(), public.buddy_email_allowed(text) from public, anon;
 grant execute on function public.is_verified_member(), public.is_moderator() to authenticated;
+
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- Returns the unlock expiry, or null for a wrong password. Five failures lock it for 15 minutes.
+create or replace function public.unlock_moderation(password text) returns timestamptz
+language plpgsql security definer set search_path = public, extensions as
+$$
+declare
+  h text := public.buddy_setting('admin_password_hash');
+  r public.moderator_unlocks;
+  until timestamptz := now() + interval '8 hours';
+begin
+  if not public.is_verified_member() or not exists (
+    select 1 from public.student_profiles where id = auth.uid() and is_moderator
+  ) then
+    raise exception 'Moderators only.' using errcode = '42501';
+  end if;
+  insert into public.moderator_unlocks (id) values (auth.uid()) on conflict (id) do nothing;
+  select * into r from public.moderator_unlocks where id = auth.uid() for update;
+  if r.failed_attempts >= 5 and r.last_failed_at > now() - interval '15 minutes' then
+    raise exception 'Too many wrong attempts. Try again in 15 minutes.' using errcode = 'P0001';
+  end if;
+  if h is null or password is null or crypt(password, h) <> h then
+    update public.moderator_unlocks
+      set failed_attempts = case when last_failed_at > now() - interval '15 minutes' then failed_attempts + 1 else 1 end,
+          last_failed_at = now()
+      where id = auth.uid();
+    return null;
+  end if;
+  update public.moderator_unlocks set unlocked_until = until, failed_attempts = 0 where id = auth.uid();
+  return until;
+end $$;
+
+create or replace function public.lock_moderation() returns void
+language sql security definer set search_path = public as
+$$ update public.moderator_unlocks set unlocked_until = null where id = auth.uid() $$;
+
+revoke execute on function public.unlock_moderation(text), public.lock_moderation() from public, anon;
+grant execute on function public.unlock_moderation(text), public.lock_moderation() to authenticated;

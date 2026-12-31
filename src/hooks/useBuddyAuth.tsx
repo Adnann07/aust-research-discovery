@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import type { StudentProfile } from '@/lib/buddy'
+import { moderationUnlocked, type StudentProfile } from '@/lib/buddy'
 
 interface BuddyAuthValue {
   configured: boolean
@@ -11,6 +11,9 @@ interface BuddyAuthValue {
   /** Email confirmed by Supabase and a profile row exists (created server-side on verification). */
   verified: boolean
   refreshProfile: () => Promise<void>
+  /** Moderator role plus a current admin-password unlock (enforced server-side by is_moderator()). */
+  modUnlocked: boolean
+  refreshModeration: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -20,6 +23,7 @@ export function BuddyAuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<StudentProfile | null>(null)
   const [loading, setLoading] = useState(Boolean(supabase))
+  const [modUnlocked, setModUnlocked] = useState(false)
 
   const loadProfile = useCallback(async (s: Session | null) => {
     if (!supabase || !s?.user.email_confirmed_at) {
@@ -27,7 +31,9 @@ export function BuddyAuthProvider({ children }: { children: ReactNode }) {
       return
     }
     const { data } = await supabase.from('student_profiles').select('*').eq('id', s.user.id).maybeSingle()
-    setProfile((data as StudentProfile | null) ?? null)
+    const p = (data as StudentProfile | null) ?? null
+    setProfile(p)
+    setModUnlocked(p?.is_moderator ? await moderationUnlocked().catch(() => false) : false)
   }, [])
 
   useEffect(() => {
@@ -57,9 +63,12 @@ export function BuddyAuthProvider({ children }: { children: ReactNode }) {
     profile,
     verified: Boolean(session?.user.email_confirmed_at && profile && !profile.is_suspended),
     refreshProfile: () => loadProfile(session),
+    modUnlocked,
+    refreshModeration: async () => setModUnlocked(Boolean(profile?.is_moderator) && (await moderationUnlocked().catch(() => false))),
     signOut: async () => {
       await supabase?.auth.signOut()
       setProfile(null)
+      setModUnlocked(false)
     },
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -6,16 +6,18 @@ import { Input } from '@/components/ui/input'
 import { EmptyState, Notice, Spinner } from '@/components/buddy/common'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
-import { deleteCategory, listCategories, listReports, saveCategory, setReportStatus, type Category, type Report } from '@/lib/buddy'
+import { deleteCategory, listCategories, listReports, lockModeration, saveCategory, setReportStatus, unlockModeration, type Category, type Report } from '@/lib/buddy'
 import { formatDate } from '@/lib/utils'
 
 export function BuddyModerationPage() {
-  const { profile } = useBuddyAuth()
+  const { profile, modUnlocked, refreshModeration } = useBuddyAuth()
   const { reload } = useBuddyCategories()
   const [reports, setReports] = useState<Report[] | null>(null)
   const [cats, setCats] = useState<Category[]>([])
   const [newName, setNewName] = useState('')
   const [error, setError] = useState('')
+  const [password, setPassword] = useState('')
+  const [unlocking, setUnlocking] = useState(false)
   const load = async () => {
     try {
       setReports(await listReports())
@@ -25,8 +27,37 @@ export function BuddyModerationPage() {
       setReports([])
     }
   }
-  useEffect(() => { if (profile?.is_moderator) void load() }, [profile?.is_moderator])
+  useEffect(() => { if (modUnlocked) void load() }, [modUnlocked])
   if (!profile?.is_moderator) return <Navigate to="/buddy" replace />
+  if (!modUnlocked) {
+    const unlock = async (e: React.FormEvent) => {
+      e.preventDefault()
+      setError('')
+      setUnlocking(true)
+      try {
+        if (await unlockModeration(password)) await refreshModeration()
+        else setError('Incorrect admin password.')
+      } catch (err) {
+        setError((err as Error).message)
+      } finally {
+        setUnlocking(false)
+        setPassword('')
+      }
+    }
+    return (
+      <Card className="mx-auto max-w-md">
+        <CardHeader><CardTitle className="text-lg">Unlock moderation</CardTitle></CardHeader>
+        <CardContent>
+          <form className="space-y-3" onSubmit={unlock}>
+            <p className="text-sm text-muted-foreground">Enter the admin password to manage reports, categories and removals. Access lasts 8 hours on this account.</p>
+            {error && <Notice kind="error">{error}</Notice>}
+            <Input type="password" autoComplete="current-password" aria-label="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Admin password" />
+            <Button type="submit" disabled={!password || unlocking}>{unlocking ? 'Checking…' : 'Unlock'}</Button>
+          </form>
+        </CardContent>
+      </Card>
+    )
+  }
   const act = async (fn: () => Promise<void>) => {
     setError('')
     try { await fn(); await load(); reload() } catch (e) { setError((e as Error).message) }
@@ -35,7 +66,10 @@ export function BuddyModerationPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">Moderation</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-bold">Moderation</h1>
+        <Button size="sm" variant="outline" onClick={() => act(async () => { await lockModeration(); await refreshModeration() })}>Lock</Button>
+      </div>
       {error && <Notice kind="error">{error}</Notice>}
       <Card>
         <CardHeader><CardTitle className="text-base">Open reports</CardTitle></CardHeader>

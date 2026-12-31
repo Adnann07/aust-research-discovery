@@ -18,7 +18,7 @@ import { formatDate } from '@/lib/utils'
 
 export function BuddyPostPage() {
   const { id = '' } = useParams()
-  const { session, profile } = useBuddyAuth()
+  const { session, profile, modUnlocked } = useBuddyAuth()
   const uid = session?.user.id ?? ''
   const { categories } = useBuddyCategories()
   const location = useLocation()
@@ -35,7 +35,7 @@ export function BuddyPostPage() {
   const [busy, setBusy] = useState(false)
 
   const isAuthor = post?.author_id === uid
-  const isMod = Boolean(profile?.is_moderator)
+  const isMod = Boolean(profile?.is_moderator) && modUnlocked
 
   const reload = useCallback(async () => {
     try {
