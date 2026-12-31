@@ -263,16 +263,25 @@ export async function unlockModeration(password: string): Promise<boolean> {
 export async function changePassword(email: string, current: string, next: string, alsoAdmin: boolean) {
   const { error } = await db().auth.signInWithPassword({ email, password: current })
   if (error) throw new Error('Your current password is incorrect.')
+  const rotateAdmin = async (to: string) =>
+    Boolean(check(await db().rpc('change_admin_password', { current_password: current, new_password: to })))
+  // Re-saving the same admin password verifies it before anything changes.
+  if (alsoAdmin && !(await rotateAdmin(current)))
+    throw new Error('Your current password is not the admin password, so nothing was changed. Untick the admin option to change only your login password.')
   const { error: err } = await db().auth.updateUser({ password: next })
   if (err) throw new Error(err.message)
   if (!alsoAdmin) return
   let rotated = false
   try {
-    rotated = Boolean(check(await db().rpc('change_admin_password', { current_password: current, new_password: next })))
-  } finally {
-    if (!rotated) await db().auth.updateUser({ password: current })
+    rotated = await rotateAdmin(next)
+  } catch {
+    rotated = false
   }
-  if (!rotated) throw new Error('Your current password is not the admin password, so nothing was changed. Untick the admin option to change only your login password.')
+  if (rotated) return
+  const { error: restoreErr } = await db().auth.updateUser({ password: current })
+  throw new Error(restoreErr
+    ? 'Your login password was changed, but the admin password was not. Use your new password to sign in and your old one to unlock moderation.'
+    : 'The admin password could not be changed, so nothing was changed. Please try again.')
 }
 
 export async function lockModeration() {
