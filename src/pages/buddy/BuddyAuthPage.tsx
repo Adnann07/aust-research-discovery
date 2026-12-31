@@ -66,8 +66,10 @@ export function BuddyAuthPage() {
   )
 }
 
+/** Sends the email link back to the page that asked for sign-in (React Router keeps navigation state in history.state.usr). */
 function redirectUrl() {
-  return `${window.location.origin}/buddy`
+  const from = (window.history.state?.usr as { from?: unknown } | null)?.from
+  return `${window.location.origin}${typeof from === 'string' && from.startsWith('/buddy') ? from : '/buddy'}`
 }
 
 function authErrorMessage(err: { message?: string; status?: number } | null) {
