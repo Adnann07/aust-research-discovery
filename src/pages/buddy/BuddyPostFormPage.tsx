@@ -49,12 +49,13 @@ export function BuddyPostFormPage() {
     if (form.categories.length > 5) errs.categories = 'Choose at most 5 topics.'
     setErrors(errs)
     if (Object.keys(errs).length) return
+    const tags = splitList(form.keywords, 30)
     const input: PostInput = {
       title: form.title.trim(),
       description: form.description.trim(),
       categories: form.categories,
-      keywords: splitList(form.keywords),
-      required_skills: [],
+      keywords: tags.slice(0, 15),
+      required_skills: tags.slice(15),
     }
     setBusy(true)
     setError('')
