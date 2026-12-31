@@ -104,8 +104,7 @@ export function BuddyPostPage() {
             {post.collaborators_needed && <Meta k="Collaborators needed" v={String(post.collaborators_needed)} />}
             {post.supervisor_status && <Meta k="Supervisor" v={SUPERVISOR_STATUSES[post.supervisor_status]} />}
             {post.duration && <Meta k="Expected duration" v={post.duration} />}
-            {post.required_skills.length > 0 && <Meta k="Required skills" v={post.required_skills.join(', ')} />}
-            {post.keywords.length > 0 && <Meta k="Keywords" v={post.keywords.join(', ')} />}
+            {post.keywords.length + post.required_skills.length > 0 && <Meta k="Keywords and skills" v={[...post.keywords, ...post.required_skills].join(', ')} />}
           </dl>
           {post.notes && <Section title="Additional notes" text={post.notes} />}
 
