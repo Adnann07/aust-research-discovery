@@ -33,7 +33,7 @@ export function explain(result: FacultyResult) {
   return parts.length ? `Supported by ${parts.join(', ')}.` : ''
 }
 
-export function FacultyCard({ result, rank }: { result: FacultyResult; rank: number }) {
+export function FacultyCard({ result, rank, showPaperCount = true }: { result: FacultyResult; rank: number; showPaperCount?: boolean }) {
   const { departments } = useData()
   const [open, setOpen] = useState(false)
   const f = result.faculty
@@ -62,12 +62,14 @@ export function FacultyCard({ result, rank }: { result: FacultyResult; rank: num
           </p>
           <p className="mt-1 text-sm text-slate-700">{explain(result)}</p>
         </div>
-        <div className="w-28 shrink-0 text-right" data-testid="paper-count">
-          <div className="text-2xl font-bold text-slate-900">{result.counts.publications}</div>
-          <p className="text-xs text-muted-foreground">
-            {result.counts.publications === 1 ? 'paper' : 'papers'} on {topics.length === 1 ? topics[0][0] : 'these topics'}
-          </p>
-        </div>
+        {showPaperCount && (
+          <div className="w-28 shrink-0 text-right" data-testid="paper-count">
+            <div className="text-2xl font-bold text-slate-900">{result.counts.publications}</div>
+            <p className="text-xs text-muted-foreground">
+              {result.counts.publications === 1 ? 'paper' : 'papers'} on {topics.length === 1 ? topics[0][0] : 'these topics'}
+            </p>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-3">
         {topics.length > 1 && (
