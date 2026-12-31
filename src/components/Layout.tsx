@@ -34,6 +34,8 @@ export function Layout() {
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
             {NAV.map(({ to, label, icon: Icon, end }) => (
               <NavLink
+                aria-label={label}
+                title={label}
                 key={to}
                 to={to}
                 end={end}
