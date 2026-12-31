@@ -25,13 +25,6 @@ const MATCH_LABEL: Record<Evidence['matchType'], string> = {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function relevanceLabel(r: number) {
-  if (r >= 70) return { text: 'Strong match', cls: 'bg-emerald-600' }
-  if (r >= 35) return { text: 'Good match', cls: 'bg-blue-600' }
-  return { text: 'Partial match', cls: 'bg-slate-500' }
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
 export function explain(result: FacultyResult) {
   const parts: string[] = []
   if (result.counts.interests) parts.push(`${result.counts.interests} stated research interest${result.counts.interests > 1 ? 's' : ''}`)
@@ -44,7 +37,6 @@ export function FacultyCard({ result, rank }: { result: FacultyResult; rank: num
   const { departments } = useData()
   const [open, setOpen] = useState(false)
   const f = result.faculty
-  const rel = relevanceLabel(result.relevance)
   const shown = open ? result.evidence : result.evidence.slice(0, 3)
   const topics = Object.entries(result.topicScores)
   return (
@@ -70,15 +62,11 @@ export function FacultyCard({ result, rank }: { result: FacultyResult; rank: num
           </p>
           <p className="mt-1 text-sm text-slate-700">{explain(result)}</p>
         </div>
-        <div className="w-28 shrink-0 text-right">
-          <div className="text-2xl font-bold text-slate-900" title="Relevance relative to the top result">
-            {result.relevance}
-            <span className="text-sm font-medium text-muted-foreground">%</span>
-          </div>
-          <div className="mt-1 h-1.5 w-full rounded-full bg-slate-200">
-            <div className={`h-1.5 rounded-full ${rel.cls}`} style={{ width: `${result.relevance}%` }} />
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">{rel.text}</p>
+        <div className="w-28 shrink-0 text-right" data-testid="paper-count">
+          <div className="text-2xl font-bold text-slate-900">{result.counts.publications}</div>
+          <p className="text-xs text-muted-foreground">
+            {result.counts.publications === 1 ? 'paper' : 'papers'} on {topics.length === 1 ? topics[0][0] : 'these topics'}
+          </p>
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
