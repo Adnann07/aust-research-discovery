@@ -8,6 +8,7 @@ import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import { deleteCategory, listCategories, listReports, lockModeration, saveCategory, setReportStatus, unlockModeration, type Category, type Report } from '@/lib/buddy'
 import { formatDate } from '@/lib/utils'
+import { ChangePasswordCard } from '@/components/buddy/ChangePasswordCard'
 
 export function BuddyModerationPage() {
   const { profile, modUnlocked, refreshModeration } = useBuddyAuth()
@@ -117,6 +118,7 @@ export function BuddyModerationPage() {
           </ul>
         </CardContent>
       </Card>
+      <ChangePasswordCard />
     </div>
   )
 }

@@ -21,12 +21,12 @@ export function BuddyAuthPage() {
   const from = (location.state as { from?: string } | null)?.from ?? '/buddy'
   const [tab, setTab] = useState('register')
 
-  if (!configured) return <div className="mx-auto max-w-lg"><Notice kind="error">Research Buddy is not configured on this deployment.</Notice></div>
+  if (!configured) return <div className="container max-w-lg py-8"><Notice kind="error">Research Buddy is not configured on this deployment.</Notice></div>
   if (loading) return <Spinner />
   if (verified) return <Navigate to={from} replace />
 
   return (
-    <div className="mx-auto max-w-lg space-y-4">
+    <div className="container max-w-lg space-y-4 py-8">
       <div className="text-center">
         <Users className="mx-auto h-10 w-10 text-primary" />
         <h1 className="mt-2 text-2xl font-bold">Research Buddy Network</h1>

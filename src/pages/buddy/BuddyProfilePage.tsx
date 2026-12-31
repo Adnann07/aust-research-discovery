@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, Textarea } from '@/components/ui/textarea'
 import { Notice } from '@/components/buddy/common'
+import { ChangePasswordCard } from '@/components/buddy/ChangePasswordCard'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { getMyPrivate, updateProfile } from '@/lib/buddy'
 import { BUDDY_DEPARTMENTS, splitList } from '@/lib/buddyConfig'
@@ -44,7 +45,8 @@ export function BuddyProfilePage() {
   }
 
   return (
-    <Card className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-2xl space-y-6">
+    <Card>
       <CardHeader>
         <CardTitle>My research profile</CardTitle>
         <CardDescription>Visible to verified Research Buddy members only. Post authors see your interests and skills when you express interest in their post.</CardDescription>
@@ -76,6 +78,8 @@ export function BuddyProfilePage() {
         </form>
       </CardContent>
     </Card>
+    <ChangePasswordCard />
+    </div>
   )
 }
 

@@ -259,6 +259,15 @@ export async function unlockModeration(password: string): Promise<boolean> {
   return Boolean(check(await db().rpc('unlock_moderation', { password })))
 }
 
+/** Re-checks the current password, optionally rotates the shared admin password (moderators), then updates the login password. */
+export async function changePassword(email: string, current: string, next: string, alsoAdmin: boolean) {
+  const { error } = await db().auth.signInWithPassword({ email, password: current })
+  if (error) throw new Error('Your current password is incorrect.')
+  if (alsoAdmin) check(await db().rpc('change_admin_password', { current_password: current, new_password: next }))
+  const { error: err } = await db().auth.updateUser({ password: next })
+  if (err) throw new Error(err.message)
+}
+
 export async function lockModeration() {
   check(await db().rpc('lock_moderation'))
 }

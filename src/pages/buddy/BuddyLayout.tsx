@@ -39,7 +39,7 @@ export function BuddyLayout() {
 
   return (
     <CategoriesCtx.Provider value={{ categories, reload: () => setTick((t) => t + 1) }}>
-      <div className="space-y-5">
+      <div className="container space-y-5 py-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
           <nav className="flex flex-wrap gap-1" aria-label="Research Buddy">
             {links.map(({ to, label, icon: Icon, end }) => (
