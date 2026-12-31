@@ -255,7 +255,7 @@ function Comments({ post, comments, uid, canModerate, closed, onChange }: {
       <CardContent className="space-y-4">
         {roots.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
         {roots.map((c) => (
-          <CommentItem key={c.id} c={c} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed={closed} onChange={onChange} onReply={(t) => submit(t, c.id)}>
+          <CommentItem key={c.id} c={c} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed={closed} onChange={onChange} onReply={c.parent_comment_id ? undefined : (t) => submit(t, c.id)}>
             {replies(c.id).map((r) => (
               <CommentItem key={r.id} c={r} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed onChange={onChange} />
             ))}
