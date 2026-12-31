@@ -390,8 +390,11 @@ create policy interests_insert on public.research_interests for insert to authen
 create policy interests_delete_own on public.research_interests for delete to authenticated using (student_id = auth.uid());
 
 create policy comments_read on public.research_comments for select to authenticated
-  using (public.is_verified_member() and (not is_hidden or author_id = auth.uid() or public.is_moderator()
-    or exists (select 1 from public.research_posts p where p.id = post_id and p.author_id = auth.uid())));
+  using (public.is_verified_member()
+    and exists (select 1 from public.research_posts p where p.id = post_id
+      and (not p.is_removed or p.author_id = auth.uid() or public.is_moderator()))
+    and (not is_hidden or author_id = auth.uid() or public.is_moderator()
+      or exists (select 1 from public.research_posts p where p.id = post_id and p.author_id = auth.uid())));
 create policy comments_insert on public.research_comments for insert to authenticated
   with check (author_id = auth.uid() and public.is_verified_member());
 create policy comments_update_own on public.research_comments for update to authenticated
