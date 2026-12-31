@@ -18,7 +18,7 @@ import { formatDate } from '@/lib/utils'
 
 export function BuddyPostPage() {
   const { id = '' } = useParams()
-  const { session, profile, modUnlocked } = useBuddyAuth()
+  const { session, profile, modUnlocked, verified } = useBuddyAuth()
   const uid = session?.user.id ?? ''
   const { categories } = useBuddyCategories()
   const location = useLocation()
@@ -42,7 +42,7 @@ export function BuddyPostPage() {
       const p = await getPost(id)
       setPost(p)
       if (!p) return
-      const [c, mine] = await Promise.all([listComments(id), hasInterest(id, uid)])
+      const [c, mine] = await Promise.all([listComments(id), uid ? hasInterest(id, uid) : Promise.resolve(false)])
       setComments(c)
       setInterested(mine)
       if (p.author_id === uid) setInterests(await interestedStudents(id))
@@ -94,9 +94,9 @@ export function BuddyPostPage() {
           </p>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
-          <Section title="Description" text={post.description} />
-          <Section title="What I want to investigate" text={post.investigation} />
-          <Section title="Research partner wanted" text={post.partner_requirements} />
+          <p className="whitespace-pre-line text-slate-700">{post.description}</p>
+          {post.investigation && <Section title="What I want to investigate" text={post.investigation} />}
+          {post.partner_requirements && <Section title="Research partner wanted" text={post.partner_requirements} />}
           {post.methodology && <Section title="Preferred methodology" text={post.methodology} />}
           <dl className="grid gap-3 sm:grid-cols-2">
             {post.research_stage && <Meta k="Research stage" v={RESEARCH_STAGES[post.research_stage]} />}
@@ -110,7 +110,9 @@ export function BuddyPostPage() {
           {post.notes && <Section title="Additional notes" text={post.notes} />}
 
           <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-            {isAuthor ? (
+            {!verified ? (
+              <Button asChild size="sm"><Link to="/buddy/auth" state={{ from: location.pathname }}>Sign in to express interest or comment</Link></Button>
+            ) : isAuthor ? (
               <>
                 <Button asChild size="sm" variant="outline"><Link to={`/buddy/posts/${post.id}/edit`}><Pencil /> Edit</Link></Button>
                 <Label htmlFor="status" className="sr-only">Collaboration status</Label>
@@ -139,7 +141,7 @@ export function BuddyPostPage() {
               </div>
             )}
             <span className="ml-auto text-xs text-muted-foreground">{post.interest_count} interested · {post.comment_count} comments</span>
-            {!isAuthor && <Button size="sm" variant="ghost" onClick={() => setReportPost(true)}><Flag /> Report</Button>}
+            {verified && !isAuthor && <Button size="sm" variant="ghost" onClick={() => setReportPost(true)}><Flag /> Report</Button>}
             {isMod && (
               <Button size="sm" variant="ghost" className="text-red-700" disabled={busy} onClick={() => run(() => moderatePost(post.id, !post.is_removed), post.is_removed ? 'Post restored.' : 'Post removed.')}>
                 {post.is_removed ? 'Restore post' : 'Remove (moderator)'}
@@ -176,7 +178,7 @@ export function BuddyPostPage() {
         </Card>
       )}
 
-      <Comments post={post} comments={comments} uid={uid} canModerate={isAuthor || isMod} closed={closed} onChange={reload} />
+      <Comments post={post} comments={comments} uid={verified ? uid : ''} canModerate={isAuthor || isMod} closed={closed} onChange={reload} />
 
       <ConfirmDialog
         open={confirmDelete}
@@ -250,19 +252,21 @@ function Comments({ post, comments, uid, canModerate, closed, onChange }: {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Public discussion</CardTitle>
-        <p className="text-xs text-muted-foreground">Comments are visible to all verified Research Buddy members. Ask about the idea, methodology, data or skills. There is no private messaging.</p>
+        <p className="text-xs text-muted-foreground">Comments are public. Ask about the idea, methodology, data or skills. There is no private messaging.</p>
       </CardHeader>
       <CardContent className="space-y-4">
         {roots.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
         {roots.map((c) => (
-          <CommentItem key={c.id} c={c} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed={closed} onChange={onChange} onReply={c.parent_comment_id ? undefined : (t) => submit(t, c.id)}>
+          <CommentItem key={c.id} c={c} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed={closed} onChange={onChange} onReply={c.parent_comment_id || !uid ? undefined : (t) => submit(t, c.id)}>
             {replies(c.id).map((r) => (
               <CommentItem key={r.id} c={r} uid={uid} postAuthor={post.author_id} canModerate={canModerate} closed onChange={onChange} />
             ))}
           </CommentItem>
         ))}
         {error && <Notice kind="error">{error}</Notice>}
-        {closed ? (
+        {!uid ? (
+          <p className="text-sm text-muted-foreground"><Link className="text-primary underline" to="/buddy/auth" state={{ from: `/buddy/posts/${post.id}` }}>Sign in</Link> with your AUST email to join the discussion.</p>
+        ) : closed ? (
           <p className="text-sm text-muted-foreground">This post is closed, so new comments are disabled.</p>
         ) : (
           <form
@@ -330,7 +334,7 @@ function CommentItem({ c, uid, postAuthor, canModerate, closed, onChange, onRepl
           {canModerate && !mine && (
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => act(() => setCommentHidden(c.id, !c.is_hidden))}>{c.is_hidden ? 'Unhide' : 'Hide'}</Button>
           )}
-          {!mine && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setReport(true)}>Report</Button>}
+          {uid && !mine && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setReport(true)}>Report</Button>}
         </div>
         {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
       </div>

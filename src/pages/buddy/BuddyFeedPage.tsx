@@ -10,12 +10,12 @@ import { EmptyState, Notice, PostCard, Spinner } from '@/components/buddy/common
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import { searchPosts, type ResearchPost } from '@/lib/buddy'
-import { BUDDY_DEPARTMENTS, COLLAB_STATUSES, RESEARCH_STAGES } from '@/lib/buddyConfig'
+import { BUDDY_DEPARTMENTS, COLLAB_STATUSES } from '@/lib/buddyConfig'
 
 const PAGE = 20
 
 export function BuddyFeedPage() {
-  const { profile } = useBuddyAuth()
+  const { profile, verified } = useBuddyAuth()
   const { categories } = useBuddyCategories()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
@@ -70,14 +70,14 @@ export function BuddyFeedPage() {
       <Card className="border-primary/20 bg-gradient-to-br from-blue-50 to-white">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
-            <h1 className="text-xl font-bold">Welcome, {profile?.full_name.split(' ')[0]}</h1>
+            <h1 className="text-xl font-bold">{verified && profile ? `Welcome, ${profile.full_name.split(' ')[0]}` : 'Research Buddy'}</h1>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
               Find AUST students who share your research interests, or publish an idea and invite collaborators. All discussion is public on each post.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline"><a href="#feed-search"><Users /> Find Research Partners</a></Button>
-            <Button asChild><Link to="/buddy/new"><PenSquare /> Post a Research Idea</Link></Button>
+            <Button asChild><Link to={verified ? '/buddy/new' : '/buddy/auth'} state={{ from: '/buddy/new' }}><PenSquare /> Post a Research Idea</Link></Button>
           </div>
         </CardContent>
       </Card>
@@ -99,7 +99,6 @@ export function BuddyFeedPage() {
             </div>
           </form>
           <FilterSelect id="f-dept" label="Department" value={dept} onChange={(v) => update('dept', v)} options={BUDDY_DEPARTMENTS.map((d) => [d, d])} />
-          <FilterSelect id="f-stage" label="Research stage" value={stage} onChange={(v) => update('stage', v)} options={Object.entries(RESEARCH_STAGES)} />
           <FilterSelect id="f-status" label="Collaboration status" value={status} onChange={(v) => update('status', v)} options={Object.entries(COLLAB_STATUSES)} />
           <FilterSelect id="f-since" label="Published" value={since ? String(since) : ''} onChange={(v) => update('since', v)} options={[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 3 months']]} anyLabel="Any time" />
           <fieldset className="space-y-1.5">
@@ -132,7 +131,7 @@ export function BuddyFeedPage() {
             <Spinner label="Loading posts…" />
           ) : posts.length === 0 ? (
             <EmptyState title={filtersActive ? 'No posts match these filters' : 'No research ideas yet'}>
-              {filtersActive ? 'Try fewer filters or another keyword.' : <Link className="text-primary underline" to="/buddy/new">Be the first to post a research idea.</Link>}
+              {filtersActive ? 'Try fewer filters or another keyword.' : <Link className="text-primary underline" to={verified ? '/buddy/new' : '/buddy/auth'} state={{ from: '/buddy/new' }}>Be the first to post a research idea.</Link>}
             </EmptyState>
           ) : (
             <>

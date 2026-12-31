@@ -80,16 +80,25 @@ try {
   ok(Boolean(dupEmail.error), 'second account with the same email is rejected', dupEmail.error?.message)
 
   // --- Anonymous access ---------------------------------------------------------------------------
-  for (const t of ['student_profiles', 'student_private', 'research_posts', 'research_comments', 'research_interests', 'research_categories', 'content_reports']) {
+  for (const t of ['student_profiles', 'student_private', 'research_interests', 'content_reports']) {
     ok(denied(await anon.from(t).select('*').limit(1)), `anonymous cannot read ${t}`)
   }
-  ok(denied(await anon.rpc('search_research_posts', {})), 'anonymous cannot call search')
+  ok(!(await anon.rpc('search_research_posts', {})).error, 'anonymous can search public posts')
+  ok(!(await anon.from('research_categories').select('slug').limit(1)).error, 'anonymous can list categories')
   ok(Boolean((await anon.from('research_posts').insert(post('Anonymous post attempt'))).error), 'anonymous cannot create posts')
 
   // --- Posts --------------------------------------------------------------------------------------
   const created1 = await A.client.from('research_posts').insert(post(`Bangla NLP collaboration ${run}`)).select().single()
   ok(!created1.error && created1.data.author_id === A.id, 'verified student can publish a post', created1.error?.message)
   const pid = created1.data?.id
+  ok((await anon.from('research_posts').select('id').eq('id', pid)).data?.length === 1, 'anonymous can read a published post')
+  ok((await anon.from('student_profiles').select('full_name, department').eq('id', A.id)).data?.length === 1, 'anonymous sees author name and department')
+  ok(Boolean((await anon.from('student_profiles').select('bio').eq('id', A.id)).error), 'anonymous cannot read profile details beyond name/department')
+  ok(Boolean((await anon.from('research_comments').insert({ post_id: pid, content: 'anon comment' })).error), 'anonymous cannot comment')
+  ok(Boolean((await anon.from('research_interests').insert({ post_id: pid })).error), 'anonymous cannot express interest')
+  ok(Boolean((await anon.from('content_reports').insert({ post_id: pid, reason: 'anon report' })).error), 'anonymous cannot report')
+  const minimal = await A.client.from('research_posts').insert({ title: `Quick idea ${run}`, description: 'Looking for someone to explore Bangla speech data with.' }).select('id').single()
+  ok(!minimal.error, 'a post needs only a title and description', minimal.error?.message)
   ok(Boolean((await B.client.from('research_posts').insert({ ...post(`Impersonation ${run}`), author_id: A.id })).error), 'cannot publish as another student')
   ok(denied(await B.client.from('research_posts').update({ title: 'Hijacked title here' }).eq('id', pid).select()), 'cannot edit another student’s post')
   await B.client.from('research_posts').delete().eq('id', pid)
@@ -102,7 +111,7 @@ try {
   ok(!search.error && search.data.some((p) => p.id === pid), 'search finds the post by keywords', search.error?.message)
   const kw = await B.client.rpc('search_research_posts', { q: 'pytho', cats: ['nlp'] })
   ok(!kw.error && kw.data.some((p) => p.id === pid), 'partial skill match with category filter works', kw.error?.message)
-  ok(denied(await N.client.from('research_posts').select('id')), 'authenticated user without a verified student profile cannot read posts')
+  ok(Boolean((await N.client.from('research_posts').insert(post(`Unverified post ${run}`))).error), 'authenticated user without a verified student profile cannot post')
 
   // --- Privacy ------------------------------------------------------------------------------------
   const priv = await B.client.from('student_private').select('*')
@@ -144,7 +153,7 @@ try {
   ok(!(await M.client.rpc('moderate_post', { post: pid, removed: true })).error, 'moderator can remove a post')
   ok(denied(await C.client.from('research_posts').select('id').eq('id', pid)), 'removed post is hidden from students')
   ok(!(await M.client.rpc('set_student_suspended', { student: C.id, suspended: true })).error, 'moderator can suspend a student')
-  ok(denied(await C.client.from('research_posts').select('id')), 'suspended student loses access')
+  ok(Boolean((await C.client.from('research_comments').insert({ post_id: pid, content: `Suspended comment ${run}` })).error), 'suspended student cannot comment')
 
   // --- Rate limit ---------------------------------------------------------------------------------
   let limited = false

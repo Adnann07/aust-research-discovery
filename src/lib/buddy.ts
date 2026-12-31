@@ -22,8 +22,8 @@ export interface ResearchPost {
   author_id: string
   title: string
   description: string
-  investigation: string
-  partner_requirements: string
+  investigation: string | null
+  partner_requirements: string | null
   categories: string[]
   keywords: string[]
   methodology: string | null
@@ -43,7 +43,7 @@ export interface ResearchPost {
   author?: AuthorSummary | null
 }
 
-export type PostInput = Omit<ResearchPost, 'id' | 'author_id' | 'interest_count' | 'comment_count' | 'is_removed' | 'created_at' | 'updated_at' | 'author' | 'collaboration_status'>
+export type PostInput = Pick<ResearchPost, 'title' | 'description' | 'categories' | 'keywords' | 'required_skills'>
 
 export interface Category {
   id: number

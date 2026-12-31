@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Compass, Heart, LayoutList, LogOut, PenSquare, Shield, User } from 'lucide-react'
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Compass, Heart, LayoutList, LogIn, LogOut, PenSquare, Shield, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/buddy/common'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
@@ -10,7 +10,9 @@ import { cn } from '@/lib/utils'
 const CategoriesCtx = createContext<{ categories: Category[]; reload: () => void }>({ categories: [], reload: () => {} })
 export const useBuddyCategories = () => useContext(CategoriesCtx)
 
-/** Only verified, non-suspended students get past this; RLS enforces the same rule in the database. */
+const PUBLIC_PATH = /^\/buddy(\/topics|\/posts\/[^/]+)?\/?$/
+
+/** Feed, topics and post pages are public; everything else needs a verified member (RLS enforces the same rules). */
 export function BuddyLayout() {
   const { loading, verified, profile, signOut } = useBuddyAuth()
   const location = useLocation()
@@ -18,18 +20,20 @@ export function BuddyLayout() {
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    if (verified) listCategories().then(setCategories).catch(() => setCategories([]))
+    listCategories().then(setCategories).catch(() => setCategories([]))
   }, [verified, tick])
 
   if (loading) return <Spinner />
-  if (!verified) return <Navigate to="/buddy/auth" replace state={{ from: location.pathname }} />
+  if (!verified && !PUBLIC_PATH.test(location.pathname)) return <Navigate to="/buddy/auth" replace state={{ from: location.pathname }} />
 
   const links = [
     { to: '/buddy', label: 'Research Feed', icon: LayoutList, end: true },
     { to: '/buddy/topics', label: 'Explore Topics', icon: Compass },
+    ...(verified ? [
     { to: '/buddy/mine', label: 'My Posts', icon: PenSquare },
     { to: '/buddy/interests', label: 'My Interests', icon: Heart },
     { to: '/buddy/profile', label: 'My Profile', icon: User },
+    ] : []),
     ...(profile?.is_moderator ? [{ to: '/buddy/moderation', label: 'Moderation', icon: Shield }] : []),
   ]
 
@@ -52,8 +56,14 @@ export function BuddyLayout() {
             ))}
           </nav>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="hidden sm:inline">{profile?.full_name}</span>
-            <Button variant="ghost" size="sm" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sign out</Button>
+            {verified ? (
+              <>
+                <span className="hidden sm:inline">{profile?.full_name}</span>
+                <Button variant="ghost" size="sm" onClick={() => void signOut()}><LogOut className="h-4 w-4" /> Sign out</Button>
+              </>
+            ) : (
+              <Button asChild size="sm"><Link to="/buddy/auth" state={{ from: location.pathname }}><LogIn className="h-4 w-4" /> Sign in to join</Link></Button>
+            )}
           </div>
         </div>
         <Outlet />
