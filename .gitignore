@@ -8,3 +8,4 @@ scraper/logs
 __pycache__
 *.pyc
 .vercel
+supabase/.temp/
