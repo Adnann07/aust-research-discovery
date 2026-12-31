@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, Database, FlaskConical, GraduationCap, LogOut, Network, Search } from 'lucide-react'
+import { BookOpen, Database, FlaskConical, GraduationCap, LogOut, Network, Search, Users } from 'lucide-react'
 import { useData } from '@/hooks/useDataset'
 import { useStudent } from '@/hooks/useStudent'
 import { maskStudentId } from '@/lib/student'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/publications', label: 'Publications', icon: BookOpen },
   { to: '/projects', label: 'AIRG / ASRG', icon: FlaskConical },
   { to: '/topics', label: 'Topics', icon: Network },
+  { to: '/buddy', label: 'Research Buddy', icon: Users },
   { to: '/about', label: 'Data & Sources', icon: Database },
 ]
 

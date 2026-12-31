@@ -88,6 +88,18 @@ supabase functions deploy track-usage --no-verify-jwt
 
 Then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only) in Vercel. Without them the app works normally and simply skips tracking.
 
+## Research Buddy Network (`/buddy`)
+
+Verified AUST students can publish research ideas, express interest, and discuss them in public comment threads. There is deliberately no private messaging. Everything else in the app stays public and needs no login.
+
+* **Auth:** Supabase Auth with passwordless email (link or code). Sign-up metadata carries name, student ID, department and level. The Postgres hook `hook_before_user_created` rejects emails outside the configured domain, malformed student IDs and IDs/emails already registered. Profiles (`student_profiles`, plus the owner-only `student_private` for ID and email) are created by a trigger only after Supabase confirms the email.
+* **Settings:** the `buddy_settings` table holds `email_domain`, `student_id_pattern` and rate limits; mirror the first two in `VITE_STUDENT_EMAIL_DOMAIN` / `VITE_STUDENT_ID_PATTERN` for client-side messages.
+* **Security:** every table has RLS; access requires a confirmed, non-suspended profile (`is_verified_member()`). Column grants stop users changing authorship, moderation flags or their student ID. Triggers rate-limit posts and comments, block duplicates and limit replies to one level.
+* **Moderation:** set `student_profiles.is_moderator = true` in SQL for moderators. They see reports at `/buddy/moderation`, manage categories, remove posts and can call `set_student_suspended`. Post authors can hide comments on their own posts.
+* **Supabase Auth settings:** enable the before-user-created hook (`pg-functions://postgres/public/hook_before_user_created`), set the Site URL to the Vercel domain and add `https://<domain>/**` to the redirect allow list.
+* **Email delivery:** Supabase's built-in mailer only sends a few emails per hour to project team members. Configure custom SMTP (e.g. Resend) for real students, then optionally add `{{ .Token }}` to the Magic Link and Confirm Signup templates so emails also show a 6-digit code.
+* **Tests:** `node scripts/test-buddy-rls.mjs` (needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) creates throwaway accounts, checks sign-up rules, RLS, privacy, moderation and rate limits, then deletes them.
+
 ## Deploying to Vercel
 
 Import the GitHub repository in Vercel (framework preset **Vite**) or run `npx vercel --prod`. `vercel.json` configures SPA rewrites and caching for `/data/*`.
