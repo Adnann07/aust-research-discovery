@@ -1,12 +1,12 @@
 // Integration test for Research Buddy auth rules and row-level security against a real Supabase project.
-// Usage: SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... BUDDY_EMAIL_DOMAIN=ps.edu node scripts/test-buddy-rls.mjs
+// Usage: SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... BUDDY_EMAIL_DOMAIN=aust.edu node scripts/test-buddy-rls.mjs
 // Creates throwaway accounts (rls-test-*@domain) and deletes them, with all their content, at the end.
 import { createClient } from '@supabase/supabase-js'
 
 const URL = process.env.SUPABASE_URL
 const ANON = process.env.SUPABASE_ANON_KEY
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
-const DOMAIN = process.env.BUDDY_EMAIL_DOMAIN || 'ps.edu'
+const DOMAIN = process.env.BUDDY_EMAIL_DOMAIN || 'aust.edu'
 if (!URL || !ANON || !SERVICE) throw new Error('Set SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY')
 
 // Realtime is unused; a stub transport avoids needing the ws package on Node < 22.

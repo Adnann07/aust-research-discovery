@@ -9,7 +9,7 @@ create table if not exists public.buddy_settings (
 alter table public.buddy_settings enable row level security;
 revoke all on public.buddy_settings from anon, authenticated;
 insert into public.buddy_settings (key, value) values
-  ('email_domain', 'ps.edu'),
+  ('email_domain', 'aust.edu'),
   ('student_id_pattern', '^[0-9]{9}$'),
   ('max_posts_per_hour', '5'),
   ('max_comments_per_10min', '20')

@@ -1,5 +1,5 @@
 /** Research Buddy settings. The database enforces the same rules (buddy_settings table); these give instant feedback. */
-export const BUDDY_EMAIL_DOMAIN = ((import.meta.env.VITE_STUDENT_EMAIL_DOMAIN as string | undefined) || 'ps.edu').toLowerCase()
+export const BUDDY_EMAIL_DOMAIN = ((import.meta.env.VITE_STUDENT_EMAIL_DOMAIN as string | undefined) || 'aust.edu').toLowerCase()
 export const BUDDY_STUDENT_ID_PATTERN = new RegExp((import.meta.env.VITE_STUDENT_ID_PATTERN as string | undefined) || '^[0-9]{9}$')
 
 export const RESEARCH_STAGES: Record<string, string> = {

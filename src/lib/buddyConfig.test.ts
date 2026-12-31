@@ -3,11 +3,11 @@ import { normalizeBuddyStudentId, normalizeInstitutionalEmail, splitList } from 
 
 describe('normalizeInstitutionalEmail', () => {
   it('accepts the exact configured domain, case-insensitively', () => {
-    expect(normalizeInstitutionalEmail('  Rahim.Uddin@PS.EDU ', 'ps.edu')).toBe('rahim.uddin@ps.edu')
+    expect(normalizeInstitutionalEmail('  Rahim.Uddin@AUST.EDU ', 'aust.edu')).toBe('rahim.uddin@aust.edu')
   })
-  it.each(['a@gmail.com', 'a@outlook.com', 'a@yahoo.com', 'a@notps.edu', 'a@ps.edu.com', 'a@sub.ps.edu', 'ps.edu@gmail.com', 'a@b@ps.edu', '@ps.edu', 'a ps@ps.edu'])(
+  it.each(['a@gmail.com', 'a@outlook.com', 'a@yahoo.com', 'a@notaust.edu', 'a@aust.edu.com', 'a@sub.aust.edu', 'aust.edu@gmail.com', 'a@b@aust.edu', '@aust.edu', 'a b@aust.edu'])(
     'rejects %s',
-    (e) => expect(normalizeInstitutionalEmail(e, 'ps.edu')).toBeNull(),
+    (e) => expect(normalizeInstitutionalEmail(e, 'aust.edu')).toBeNull(),
   )
 })
 
