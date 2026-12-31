@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { MailCheck, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -10,16 +10,16 @@ import { Select } from '@/components/ui/textarea'
 import { Notice, Spinner } from '@/components/buddy/common'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { supabase } from '@/lib/supabase'
+import { getProfile, unlockModeration } from '@/lib/buddy'
 import { BUDDY_DEPARTMENTS, BUDDY_EMAIL_DOMAIN, normalizeBuddyStudentId, normalizeInstitutionalEmail } from '@/lib/buddyConfig'
 
-const RESEND_SECONDS = 60
+const MIN_PASSWORD = 8
 
 export function BuddyAuthPage() {
   const { configured, loading, session, verified, profile, signOut } = useBuddyAuth()
   const location = useLocation()
   const from = (location.state as { from?: string } | null)?.from ?? '/buddy'
   const [tab, setTab] = useState('register')
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null)
 
   if (!configured) return <div className="mx-auto max-w-lg"><Notice kind="error">Research Buddy is not configured on this deployment.</Notice></div>
   if (loading) return <Spinner />
@@ -31,56 +31,47 @@ export function BuddyAuthPage() {
         <Users className="mx-auto h-10 w-10 text-primary" />
         <h1 className="mt-2 text-2xl font-bold">Research Buddy Network</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Find AUST students to research with. Open to verified AUST students only; all discussion happens in public comment threads.
+          Register with your AUST email to post ideas, comment and find research partners. All discussion happens in public comment threads.
         </p>
       </div>
 
-      {session && session.user.email_confirmed_at && !profile && (
+      {session && !profile && (
         <Notice kind="error">
-          Your email is verified, but no Research Buddy profile exists for this account. Register again with your student details, or contact the site administrators.{' '}
+          No Research Buddy profile exists for this account. Register again with your student details, or contact the site administrators.{' '}
           <button className="underline" onClick={() => void signOut()}>Sign out</button>
         </Notice>
       )}
       {profile?.is_suspended && <Notice kind="error">This account has been suspended from Research Buddy by a moderator.</Notice>}
 
-      {pendingEmail ? (
-        <VerifyStep email={pendingEmail} onBack={() => setPendingEmail(null)} />
-      ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="register">Register</TabsTrigger>
-                <TabsTrigger value="signin">Sign in</TabsTrigger>
-              </TabsList>
-              <TabsContent value="register"><RegisterForm onSent={setPendingEmail} /></TabsContent>
-              <TabsContent value="signin"><SignInForm onSent={setPendingEmail} /></TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardContent className="pt-6">
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="register">Register</TabsTrigger>
+              <TabsTrigger value="signin">Sign in</TabsTrigger>
+            </TabsList>
+            <TabsContent value="register"><RegisterForm /></TabsContent>
+            <TabsContent value="signin"><SignInForm /></TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
       <p className="text-center text-xs text-muted-foreground">
-        Your student ID and email are used only to verify you and are never shown to other students.
+        Your student ID and email are never shown to other students.
       </p>
     </div>
   )
 }
 
-/** Sends the email link back to the page that asked for sign-in (React Router keeps navigation state in history.state.usr). */
-function redirectUrl() {
-  const from = (window.history.state?.usr as { from?: unknown } | null)?.from
-  return `${window.location.origin}${typeof from === 'string' && from.startsWith('/buddy') ? from : '/buddy'}`
-}
-
 function authErrorMessage(err: { message?: string; status?: number } | null) {
-  const msg = err?.message ?? 'Could not send the verification email.'
-  if (/rate limit|too many/i.test(msg)) return 'Too many verification emails were requested. Please wait a while and try again.'
-  if (/signups not allowed|user not found/i.test(msg)) return 'No verified Research Buddy account uses this email. Register first.'
+  const msg = err?.message ?? 'Something went wrong. Please try again.'
+  if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a while and try again.'
+  if (/invalid login credentials/i.test(msg)) return 'Wrong email or password.'
+  if (/already registered|already exists/i.test(msg)) return 'An account with this email already exists. Sign in instead.'
   return msg
 }
 
-function RegisterForm({ onSent }: { onSent: (email: string) => void }) {
-  const [form, setForm] = useState({ fullName: '', studentId: '', email: '', department: '', level: '' })
+function RegisterForm() {
+  const [form, setForm] = useState({ fullName: '', studentId: '', email: '', department: '', level: '', password: '', confirm: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -93,23 +84,23 @@ function RegisterForm({ onSent }: { onSent: (email: string) => void }) {
     const sid = normalizeBuddyStudentId(form.studentId)
     if (form.fullName.trim().length < 2) errs.fullName = 'Enter your full name.'
     if (!sid) errs.studentId = 'Enter your AUST student ID (9 or 11 digits).'
-    if (!email) errs.email = `Use your AUST institutional email ending in @${BUDDY_EMAIL_DOMAIN}.`
+    if (!email) errs.email = `Use your AUST email ending in @${BUDDY_EMAIL_DOMAIN}.`
     if (!form.department) errs.department = 'Choose your department.'
+    if (form.password.length < MIN_PASSWORD) errs.password = `Use at least ${MIN_PASSWORD} characters.`
+    else if (form.password !== form.confirm) errs.confirm = 'Passwords do not match.'
     setErrors(errs)
     setError('')
     if (Object.keys(errs).length || !supabase) return
     setBusy(true)
-    const { error: err } = await supabase.auth.signInWithOtp({
+    const { data, error: err } = await supabase.auth.signUp({
       email: email!,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: redirectUrl(),
-        data: { full_name: form.fullName.trim(), student_id: sid, department: form.department, academic_level: form.level.trim() || null },
-      },
+      password: form.password,
+      options: { data: { full_name: form.fullName.trim(), student_id: sid, department: form.department, academic_level: form.level.trim() || null } },
     })
     setBusy(false)
     if (err) return setError(authErrorMessage(err))
-    onSent(email!)
+    // Supabase returns a user with no identities instead of an error when the email is already registered.
+    if (!data.session || !data.user?.identities?.length) setError('An account with this email already exists. Sign in instead.')
   }
 
   return (
@@ -120,7 +111,7 @@ function RegisterForm({ onSent }: { onSent: (email: string) => void }) {
       <Field id="rb-sid" label="AUST student ID" error={errors.studentId} hint="Kept private. One ID can be linked to only one account.">
         <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" maxLength={20} />
       </Field>
-      <Field id="rb-email" label="AUST institutional email" error={errors.email}>
+      <Field id="rb-email" label="AUST email" error={errors.email}>
         <Input id="rb-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
       </Field>
       <Field id="rb-dept" label="Department" error={errors.department}>
@@ -132,93 +123,55 @@ function RegisterForm({ onSent }: { onSent: (email: string) => void }) {
       <Field id="rb-level" label="Academic year / level (optional)">
         <Input id="rb-level" value={form.level} onChange={set('level')} placeholder="e.g. 3rd year, 2nd semester" maxLength={60} />
       </Field>
+      <Field id="rb-pw" label="Password" error={errors.password} hint={`At least ${MIN_PASSWORD} characters.`}>
+        <Input id="rb-pw" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
+      </Field>
+      <Field id="rb-pw2" label="Confirm password" error={errors.confirm}>
+        <Input id="rb-pw2" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
+      </Field>
       {error && <Notice kind="error">{error}</Notice>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Sending…' : 'Send verification email'}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</Button>
     </form>
   )
 }
 
-function SignInForm({ onSent }: { onSent: (email: string) => void }) {
+function SignInForm() {
+  const { refreshModeration } = useBuddyAuth()
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
     const norm = normalizeInstitutionalEmail(email)
-    if (!norm) return setError(`Use your AUST institutional email ending in @${BUDDY_EMAIL_DOMAIN}.`)
+    if (!norm) return setError(`Use your AUST email ending in @${BUDDY_EMAIL_DOMAIN}.`)
+    if (!password) return setError('Enter your password.')
     if (!supabase) return
     setBusy(true)
-    const { error: err } = await supabase.auth.signInWithOtp({ email: norm, options: { shouldCreateUser: false, emailRedirectTo: redirectUrl() } })
+    setError('')
+    const { data, error: err } = await supabase.auth.signInWithPassword({ email: norm, password })
+    if (!err && data.user) {
+      // Moderators whose password matches the admin password enter moderation mode straight away.
+      try {
+        if ((await getProfile(data.user.id))?.is_moderator && (await unlockModeration(password))) await refreshModeration()
+      } catch {
+        /* moderation stays locked; it can still be unlocked on the Moderation page */
+      }
+    }
     setBusy(false)
-    if (err) return setError(authErrorMessage(err))
-    onSent(norm)
+    if (err) setError(authErrorMessage(err))
   }
   return (
     <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
-      <Field id="rb-signin-email" label="AUST institutional email">
+      <Field id="rb-signin-email" label="AUST email">
         <Input id="rb-signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
       </Field>
+      <Field id="rb-signin-pw" label="Password">
+        <Input id="rb-signin-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
       {error && <Notice kind="error">{error}</Notice>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
     </form>
-  )
-}
-
-function VerifyStep({ email, onBack }: { email: string; onBack: () => void }) {
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [wait, setWait] = useState(RESEND_SECONDS)
-  useEffect(() => {
-    if (wait <= 0) return
-    const t = setTimeout(() => setWait((w) => w - 1), 1000)
-    return () => clearTimeout(t)
-  }, [wait])
-
-  async function verify(e: FormEvent) {
-    e.preventDefault()
-    if (!supabase || !/^\d{6,8}$/.test(code.trim())) return setError('Enter the code from the email.')
-    setBusy(true)
-    const { error: err } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'email' })
-    setBusy(false)
-    if (err) setError(/expired|invalid/i.test(err.message) ? 'That code is invalid or has expired. Request a new one.' : err.message)
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <MailCheck className="h-8 w-8 text-primary" />
-        <CardTitle>Check your inbox</CardTitle>
-        <CardDescription>
-          We sent a verification email to <strong>{email}</strong>. Open the link in it on this device, or enter the code if the email contains one.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={verify} className="space-y-3">
-          <Field id="rb-code" label="Verification code">
-            <Input id="rb-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={8} />
-          </Field>
-          {error && <Notice kind="error">{error}</Notice>}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Verify'}</Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={wait > 0}
-              onClick={async () => {
-                setError('')
-                const { error: err } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectUrl() } })
-                if (err) setError(authErrorMessage(err))
-                setWait(RESEND_SECONDS)
-              }}
-            >
-              {wait > 0 ? `Resend in ${wait}s` : 'Resend email'}
-            </Button>
-            <Button type="button" variant="ghost" onClick={onBack}>Use a different email</Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
   )
 }
 
