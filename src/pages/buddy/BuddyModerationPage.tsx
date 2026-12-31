@@ -44,7 +44,11 @@ export function BuddyModerationPage() {
             <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
               <div>
                 <p>{r.reason}</p>
-                <p className="text-xs text-muted-foreground">{r.post_id ? 'Post' : 'Comment'} · {formatDate(r.created_at)}{r.post_id && <> · <Link className="text-primary underline" to={`/buddy/posts/${r.post_id}`}>open post</Link></>}</p>
+                {r.comment && <p className="mt-1 whitespace-pre-line rounded bg-slate-50 px-2 py-1 text-xs text-slate-700">Reported comment: “{r.comment.content}”</p>}
+                <p className="text-xs text-muted-foreground">
+                  {r.post_id ? 'Post' : r.comment ? 'Comment' : 'Comment (deleted)'} · {formatDate(r.created_at)}
+                  {(r.post_id ?? r.comment?.post_id) && <> · <Link className="text-primary underline" to={`/buddy/posts/${r.post_id ?? r.comment?.post_id}`}>open post</Link></>}
+                </p>
               </div>
               <div className="flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => act(() => setReportStatus(r.id, 'resolved'))}>Resolved</Button>

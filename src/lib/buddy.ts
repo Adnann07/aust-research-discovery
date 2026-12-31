@@ -83,6 +83,7 @@ export interface Report {
   reason: string
   status: string
   created_at: string
+  comment?: { content: string; post_id: string } | null
 }
 
 export interface PostFilters {
@@ -244,7 +245,12 @@ export async function reportContent(target: { postId?: string; commentId?: strin
 }
 
 export async function listReports(): Promise<Report[]> {
-  return check(await db().from('content_reports').select('*').eq('status', 'open').order('created_at', { ascending: false })) as Report[]
+  const reports = check(await db().from('content_reports').select('*').eq('status', 'open').order('created_at', { ascending: false })) as Report[]
+  const ids = reports.map((r) => r.comment_id).filter((x): x is string => Boolean(x))
+  if (!ids.length) return reports
+  const comments = check(await db().from('research_comments').select('id, content, post_id').in('id', ids)) as { id: string; content: string; post_id: string }[]
+  const byId = new Map(comments.map((c) => [c.id, c]))
+  return reports.map((r) => ({ ...r, comment: r.comment_id ? byId.get(r.comment_id) ?? null : null }))
 }
 
 export async function setReportStatus(id: string, status: 'resolved' | 'dismissed') {
