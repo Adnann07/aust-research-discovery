@@ -74,6 +74,8 @@ try {
 
   const dupId = await anon.auth.signInWithOtp({ email: `rls-test-dup-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: `${sidBase}001`, department: 'CSE' } } })
   ok(Boolean(dupId.error) && /already registered/i.test(dupId.error.message), 'sign-up rejected for already-used student ID', dupId.error?.message)
+  const dupLong = await anon.auth.signInWithOtp({ email: `rls-test-duplong-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: `20${sidBase}001`, department: 'CSE' } } })
+  ok(Boolean(dupLong.error) && /already registered/i.test(dupLong.error.message), 'sign-up rejected for the 11-digit form of an already-used 9-digit ID', dupLong.error?.message)
   const dupEmail = await admin.auth.admin.createUser({ email: A.email, email_confirm: true, user_metadata: { full_name: 'Dup', student_id: `${sidBase}009`, department: 'CSE' } })
   ok(Boolean(dupEmail.error), 'second account with the same email is rejected', dupEmail.error?.message)
 

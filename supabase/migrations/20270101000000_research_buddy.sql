@@ -44,6 +44,8 @@ create table if not exists public.student_private (
   institutional_email text not null unique,
   created_at timestamptz not null default now()
 );
+-- 9-digit IDs are the 11-digit form without the leading "20", so both forms must map to one account.
+create unique index if not exists student_private_student_id_core on public.student_private (right(student_id, 9));
 
 create or replace function public.is_verified_member() returns boolean
 language sql stable security definer set search_path = public, auth as
@@ -98,7 +100,7 @@ begin
   if char_length(trim(coalesce(meta ->> 'full_name', ''))) < 2 or char_length(trim(coalesce(meta ->> 'department', ''))) < 2 then
     return jsonb_build_object('error', jsonb_build_object('http_code', 400, 'message', 'Full name and department are required.'));
   end if;
-  if exists (select 1 from public.student_private where student_id = sid or institutional_email = email) then
+  if exists (select 1 from public.student_private where right(student_id, 9) = right(sid, 9) or institutional_email = email) then
     return jsonb_build_object('error', jsonb_build_object('http_code', 409, 'message', 'This student ID or email is already registered.'));
   end if;
   return '{}'::jsonb;
