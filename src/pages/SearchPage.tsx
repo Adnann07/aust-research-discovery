@@ -71,6 +71,16 @@ export function SearchPage() {
     search?.results.forEach((r) => m.set(r.faculty.department, (m.get(r.faculty.department) ?? 0) + 1))
     return m
   }, [search])
+  // Per-department totals ignore the department filter, so the sidebar numbers stay fixed while ticking boxes.
+  const allDeptCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    if (!engine || !topics.length) return m
+    engine
+      .search(topics, { ...DEFAULT_OPTIONS, mode, includeRelated, departments: [], evidence: ev })
+      .results.forEach((r) => m.set(r.faculty.department, (m.get(r.faculty.department) ?? 0) + 1))
+    return m
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine, topics, mode, includeRelated, ev.interests, ev.publications, ev.projects])
 
   useEffect(() => {
     if (!session || !topics.length) return
@@ -211,7 +221,7 @@ export function SearchPage() {
                       <Label htmlFor={`d-${d.id}`} className="flex-1 font-normal">
                         {d.name}
                       </Label>
-                      <span className="text-xs text-muted-foreground">{deptCounts.get(d.id) ?? 0}</span>
+                      <span className="text-xs text-muted-foreground" title="Matching faculty">{allDeptCounts.get(d.id) ?? 0}</span>
                     </div>
                   ))}
               </CardContent>
