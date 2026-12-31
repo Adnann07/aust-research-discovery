@@ -53,19 +53,32 @@ export function BuddyInterestsPage() {
   const { session } = useBuddyAuth()
   const { categories } = useBuddyCategories()
   const [posts, setPosts] = useState<ResearchPost[] | null>(null)
+  const [unavailable, setUnavailable] = useState<string[]>([])
   const [error, setError] = useState('')
   const uid = session?.user.id ?? ''
-  const load = () => myInterestedPosts(uid).then(setPosts).catch((e) => { setError(e.message); setPosts([]) })
+  const load = () =>
+    myInterestedPosts(uid)
+      .then((r) => { setPosts(r.posts); setUnavailable(r.unavailable) })
+      .catch((e) => { setError(e.message); setPosts([]) })
+  const withdraw = async (id: string) => {
+    try { await withdrawInterest(id, uid); await load() } catch (e) { setError((e as Error).message) }
+  }
   useEffect(() => { void load() }, [uid]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="space-y-3">
       <h1 className="text-xl font-bold">Posts I am interested in</h1>
       {error && <Notice kind="error">{error}</Notice>}
-      {posts === null ? <Spinner /> : posts.length === 0 ? (
+      {unavailable.map((id) => (
+        <div key={id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-white p-3 text-sm text-muted-foreground">
+          A post you were interested in is no longer available.
+          <Button size="sm" variant="ghost" onClick={() => void withdraw(id)}>Withdraw interest</Button>
+        </div>
+      ))}
+      {posts === null ? <Spinner /> : posts.length === 0 && unavailable.length === 0 ? (
         <EmptyState title="You have not expressed interest in any posts yet"><Link className="text-primary underline" to="/buddy">Browse the research feed</Link></EmptyState>
       ) : posts.map((p) => (
         <PostCard key={p.id} post={p} categories={categories} actions={
-          <Button size="sm" variant="ghost" onClick={async () => { try { await withdrawInterest(p.id, uid); await load() } catch (e) { setError((e as Error).message) } }}>Withdraw interest</Button>
+          <Button size="sm" variant="ghost" onClick={() => void withdraw(p.id)}>Withdraw interest</Button>
         } />
       ))}
     </div>

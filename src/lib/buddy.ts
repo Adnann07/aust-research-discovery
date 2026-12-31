@@ -153,12 +153,17 @@ export async function myPosts(userId: string): Promise<ResearchPost[]> {
   return attachAuthors(rows)
 }
 
-export async function myInterestedPosts(userId: string): Promise<ResearchPost[]> {
+/** `unavailable` lists post IDs the student is still interested in but can no longer see (e.g. removed by a moderator). */
+export async function myInterestedPosts(userId: string): Promise<{ posts: ResearchPost[]; unavailable: string[] }> {
   const ints = check(await db().from('research_interests').select('post_id').eq('student_id', userId).order('created_at', { ascending: false })) as { post_id: string }[]
-  if (!ints.length) return []
+  if (!ints.length) return { posts: [], unavailable: [] }
   const rows = check(await db().from('research_posts').select('*').in('id', ints.map((i) => i.post_id))) as ResearchPost[]
   const order = new Map(ints.map((i, n) => [i.post_id, n]))
-  return attachAuthors(rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)))
+  const seen = new Set(rows.map((r) => r.id))
+  return {
+    posts: await attachAuthors(rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))),
+    unavailable: ints.map((i) => i.post_id).filter((id) => !seen.has(id)),
+  }
 }
 
 export async function createPost(input: PostInput): Promise<string> {
