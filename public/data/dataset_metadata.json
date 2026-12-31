@@ -8,7 +8,7 @@
   "airg_projects": 97,
   "asrg_projects": 24,
   "departments_covered": 9,
-  "departments_total": 10,
+  "departments_total": 9,
   "research_keywords": 119,
   "faculty_with_openalex": 296,
   "publications_official": 4431,
@@ -53,9 +53,7 @@
   "openalex": "https://openalex.org",
   "crossref": "https://www.crossref.org"
  },
- "limitations": [
-  "Faculty of Education: no faculty listed on the official directory"
- ],
+ "limitations": [],
  "enrichment": {
   "openalex": {
    "enabled": true,

@@ -107,6 +107,5 @@ Import the GitHub repository in Vercel (framework preset **Vite**) or run `npx v
 
 ## Known limitations
 
-* The Department of Education directory on aust.edu currently lists no faculty profile pages, so it has no faculty records.
 * Abstracts are only shown when OpenAlex/Crossref provide them; AUST pages do not publish abstracts.
 * Profiles without listed research interests are matched only through publications/projects.

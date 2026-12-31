@@ -53,7 +53,6 @@ KNOWN_DIRECTORIES = {
     "TE": ["/te/faculty_members"],
     "AS": ["/as/faculty_members"],
     "SOB": ["/sob/faculty_members"],
-    "ED": ["/ed/faculty_members"],
 }
 
 DEPARTMENTS = {
@@ -66,14 +65,13 @@ DEPARTMENTS = {
     "TE": {"name": "Textile Engineering", "faculty": "Faculty of Engineering", "home": "/te"},
     "AS": {"name": "Arts and Sciences", "faculty": "Faculty of Arts and Sciences", "home": "/as"},
     "SOB": {"name": "School of Business", "faculty": "Faculty of Business and Social Sciences", "home": "/sob"},
-    "ED": {"name": "Faculty of Education", "faculty": "Faculty of Education", "home": "/ed"},
 }
 
 # Department codes used inside AIRG / ASRG project IDs and investigator text.
 DEPT_ALIASES = {
     "CSE": "CSE", "EEE": "EEE", "CE": "CE", "CIVIL": "CE", "ARCH": "ARCH", "ARCHITECTURE": "ARCH",
     "MPE": "ME", "ME": "ME", "IPE": "IPE", "TE": "TE", "TEX": "TE", "TEXTILE": "TE",
-    "A&S": "AS", "AS": "AS", "SOB": "SOB", "BBA": "SOB", "BUSINESS": "SOB", "ED": "ED", "EDU": "ED",
+    "A&S": "AS", "AS": "AS", "SOB": "SOB", "BBA": "SOB", "BUSINESS": "SOB",
 }
 
 OPENALEX_INSTITUTION_ID = "I135564639"  # Ahsanullah University of Science and Technology
