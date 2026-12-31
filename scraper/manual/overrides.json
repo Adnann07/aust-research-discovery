@@ -1,0 +1,7 @@
+{
+  "_comment": "Administrator-maintained overrides. verified_publications are added with verification='manual'. exclude_publication_ids removes wrongly associated papers. faculty_orcid adds verified ORCID iDs.",
+  "faculty_orcid": {},
+  "exclude_publication_ids": [],
+  "exclude_faculty_publication_links": [],
+  "verified_publications": []
+}

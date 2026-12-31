@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { clearSession, getSession, maskStudentId, normalizeStudentId, saveSession, SESSION_DAYS } from '../student'
+
+class MemStorage {
+  m = new Map<string, string>()
+  get length() { return this.m.size }
+  clear() { this.m.clear() }
+  getItem(k: string) { return this.m.get(k) ?? null }
+  key(i: number) { return [...this.m.keys()][i] ?? null }
+  removeItem(k: string) { this.m.delete(k) }
+  setItem(k: string, v: string) { this.m.set(k, v) }
+}
+
+describe('student identification', () => {
+  it('validates AUST student ID formats', () => {
+    expect(normalizeStudentId('200104123')).toBe('200104123')
+    expect(normalizeStudentId('20.01.04.123')).toBe('200104123')
+    expect(normalizeStudentId('2001041234')).toBeNull()
+    expect(normalizeStudentId('2020.01.04.123')).toBe('200104123')
+    expect(normalizeStudentId('abc')).toBeNull()
+    expect(normalizeStudentId('200304123')).toBeNull()
+  })
+  it('masks ID for display', () => {
+    expect(maskStudentId('200104123')).not.toContain('0104')
+  })
+  it('remembers the ID for seven days then expires', () => {
+    const s = new MemStorage() as unknown as Storage
+    const t0 = 1_700_000_000_000
+    expect(getSession(t0, s)).toBeNull()
+    saveSession('200104123', true, t0, s)
+    expect(getSession(t0 + 1000, s)?.studentId).toBe('200104123')
+    expect(getSession(t0 + (SESSION_DAYS - 0.01) * 86_400_000, s)).not.toBeNull()
+    expect(getSession(t0 + SESSION_DAYS * 86_400_000 + 1, s)).toBeNull()
+    expect(s.getItem('aust-rd-student')).toBeNull()
+  })
+  it('re-registering the same ID refreshes, clearing forgets', () => {
+    const s = new MemStorage() as unknown as Storage
+    saveSession('200104123', false, 0, s)
+    saveSession('200104123', false, 5 * 86_400_000, s)
+    expect(getSession(10 * 86_400_000, s)).not.toBeNull()
+    clearSession(s)
+    expect(getSession(10 * 86_400_000, s)).toBeNull()
+  })
+  it('discards corrupted storage', () => {
+    const s = new MemStorage() as unknown as Storage
+    s.setItem('aust-rd-student', '{bad')
+    expect(getSession(0, s)).toBeNull()
+  })
+})

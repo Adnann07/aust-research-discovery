@@ -1,0 +1,4 @@
+project_id = "aust-research-discovery"
+
+[functions.track-usage]
+verify_jwt = false

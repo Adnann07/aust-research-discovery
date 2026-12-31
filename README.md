@@ -1,2 +1,99 @@
-# aust-research-discovery
-AUST Research Discovery &amp; Faculty Matching Platform (React + Python scraper + weekly GitHub Actions sync)
+# AUST Research Discovery
+
+A frontend-only research discovery platform for **Ahsanullah University of Science and Technology (AUST)**. Students search one or more research topics and get AUST faculty members ranked by evidence from their **stated research interests**, **publications** and **AIRG/ASRG projects**, across every department, with links to official profiles and original publications.
+
+All research data is real, collected from public pages on [aust.edu](https://www.aust.edu) and enriched with [OpenAlex](https://openalex.org) / [Crossref](https://www.crossref.org) metadata. It is stored as static JSON in `public/data/` and refreshed weekly by GitHub Actions. No backend server is involved in searching.
+
+## Architecture
+
+```
+GitHub Actions (weekly / manual)
+  └─ scraper/run_scraper.py ──► public/data/*.json ──► commit ──► Vercel deploy
+                                                        │
+Browser (React + Vite)                                  │
+  ├─ loads JSON once, searches locally (Fuse.js + taxonomy scoring)
+  └─ student ID ──► Supabase Edge Function `track-usage` (HMAC hash, 7-day retention)
+```
+
+| Layer | Tech |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui (Radix), Lucide |
+| Search | Fuse.js (fuzzy), hierarchical research taxonomy (119 concepts, synonyms, parent/child, related), configurable weights in `src/lib/searchConfig.ts` |
+| Data pipeline | Python 3.10+, Requests, BeautifulSoup4, lxml, standard library |
+| Storage | `public/data/*.json` |
+| Usage tracking | Supabase (Postgres + RLS + Edge Function) |
+| Automation | `.github/workflows/update-research-data.yml`, `.github/workflows/ci.yml` |
+| Hosting | Vercel (`vercel.json`) |
+
+## Datasets (`public/data/`)
+
+| File | Contents |
+| --- | --- |
+| `departments.json` | Departments, directory URLs, faculty counts, directory status |
+| `faculty.json` | Name, designation, email, profile URL, interests, education, achievements, ORCID/Scholar links, publication/project IDs, inferred topics, provenance timestamps |
+| `publications.json` | Title, authors, venue, year, type, DOI/URL, abstract (if available from metadata APIs), linked faculty, `verification` (`official` / `external` / `manual`), sources |
+| `airg_projects.json` | AIRG + ASRG projects: ID, title, round, award date, duration, budget, investigators (with roles and faculty links), expected outcomes, status (only when derivable) |
+| `research_keywords.json` | Taxonomy concepts with aliases, hierarchy and usage counts |
+| `research_relationships.json` | Faculty ↔ concept evidence (interests, publication IDs, project IDs) |
+| `dataset_metadata.json` | Last successful sync, counts, change summary, errors, limitations |
+
+### Data accuracy rules
+* Nothing is invented: empty fields stay empty.
+* External papers are linked to a faculty member only via the ORCID iD on their AUST profile, or an exact full-name match with a **unique** AUST-affiliated OpenAlex author **and** AUST in the paper's affiliation list. Similar names alone are never used.
+* RPO/AIRG investigators are linked by official `@aust.edu` email first, then exact name (+department); ambiguous names are flagged in `scraper/logs/last_run_report.json` (`review_flags`).
+* Every record keeps its original source URL; administrators can add verified records or exclusions in `scraper/manual/overrides.json`.
+
+## Running locally
+
+```bash
+npm install
+pip install -r scraper/requirements.txt
+npm run scrape          # full crawl (≈ 30–60 min the first time; cached afterwards)
+npm run validate:data
+npm run dev
+```
+
+Useful scraper flags: `--skip-enrichment`, `--dry-run`, `--offline` (cache only), `--departments CSE EEE`.
+Environment: `OPENALEX_API_KEY` (optional, free key raises the daily quota), `SCRAPER_CONTACT_EMAIL`, `ENABLE_SEMANTIC_SCHOLAR=1`, `AUST_DELAY` (seconds between AUST requests, default 1).
+
+### Tests
+
+```bash
+python -m pytest scraper/tests -q   # parsers (real saved AUST pages), dedup, matching, change detection, validation, failure preservation
+npm test                            # student session logic + search over the real dataset (12 benchmark topics, AND/OR, typos, filters)
+npm run lint && npm run build
+```
+
+## Synchronisation safety
+
+`run_scraper.py` never writes directly over the live data:
+1. Department directories are discovered from the sitemap; departments/profiles that fail keep their previous records.
+2. Records are normalised, deduplicated (DOI / normalised title), linked and keyword-indexed.
+3. Change detection uses content hashes; unchanged records keep their timestamps, so **no commit happens when nothing changed**.
+4. Validation checks required fields, duplicate IDs, referential integrity, minimum counts and **mass deletions** (>15 % faculty/publications, >10 % projects). On failure the script exits with code 2 and `public/data` is untouched.
+5. Files are written to `scraper/.staging`, re-parsed, then swapped in atomically.
+
+The workflow runs weekly (Fri 20:00 UTC) and on **Run workflow** (`workflow_dispatch`), runs tests and a build, and commits `public/data` only if it changed. Vercel redeploys on that commit.
+
+## Supabase usage tracking (optional)
+
+Privacy model: the browser keeps the student ID in `localStorage` for 7 days. It is sent once over HTTPS to the `track-usage` Edge Function, which stores only `HMAC-SHA256(id, STUDENT_ID_HASH_SECRET)`. Tables have RLS enabled with no anon policies; a daily `pg_cron` job deletes anything older than 7 days. The admin page (`/admin`) shows aggregates only and requires a server-checked key.
+
+```bash
+supabase link --project-ref <ref>
+supabase db push                                   # applies supabase/migrations
+supabase secrets set STUDENT_ID_HASH_SECRET=$(openssl rand -hex 32) ADMIN_DASHBOARD_KEY=<choose> ALLOWED_ORIGINS=https://<your-app>.vercel.app
+supabase functions deploy track-usage --no-verify-jwt
+```
+
+Then set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only) in Vercel. Without them the app works normally and simply skips tracking.
+
+## Deploying to Vercel
+
+Import the GitHub repository in Vercel (framework preset **Vite**) or run `npx vercel --prod`. `vercel.json` configures SPA rewrites and caching for `/data/*`.
+
+## Known limitations
+
+* The Department of Education directory on aust.edu currently lists no faculty profile pages, so it has no faculty records.
+* Abstracts are only shown when OpenAlex/Crossref provide them; AUST pages do not publish abstracts.
+* Profiles without listed research interests are matched only through publications/projects.
