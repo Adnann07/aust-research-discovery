@@ -76,7 +76,7 @@ jobs:
           git commit -m "data: weekly AUST research sync $(date -u +%Y-%m-%d)"
           # main may have moved during the crawl; replay the data commit on top, preferring the fresh scrape on conflicts.
           for i in 1 2 3; do
-            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push && exit 0
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && python scraper/validate_data.py && git push && exit 0
             sleep 10
           done
           exit 1
