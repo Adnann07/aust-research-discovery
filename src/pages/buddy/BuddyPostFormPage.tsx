@@ -92,7 +92,7 @@ export function BuddyPostFormPage() {
           <fieldset className="space-y-1.5">
             <legend className="text-sm font-medium">Research categories * <span className="font-normal text-muted-foreground">(up to 5)</span></legend>
             <div className="grid gap-1 rounded-md border p-3 sm:grid-cols-2">
-              {categories.map((c) => (
+              {[...categories, ...form.categories.filter((s) => !categories.some((c) => c.slug === s)).map((s) => ({ slug: s, name: `${s} (retired)` }))].map((c) => (
                 <label key={c.slug} className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"
