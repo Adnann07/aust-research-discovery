@@ -223,7 +223,11 @@ function Comments({ post, comments, uid, canModerate, closed, onChange }: {
   const [text, setText] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const roots = useMemo(() => comments.filter((c) => !c.parent_comment_id), [comments])
+  // Replies whose parent is hidden from this viewer are shown at top level so they stay reachable.
+  const roots = useMemo(() => {
+    const ids = new Set(comments.map((c) => c.id))
+    return comments.filter((c) => !c.parent_comment_id || !ids.has(c.parent_comment_id))
+  }, [comments])
   const replies = (id: string) => comments.filter((c) => c.parent_comment_id === id)
 
   const submit = async (content: string, parent: string | null) => {
