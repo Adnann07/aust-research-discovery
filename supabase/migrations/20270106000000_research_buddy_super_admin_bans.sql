@@ -33,13 +33,14 @@ select 'super_admin_email', s.institutional_email
 from public.student_profiles p join public.student_private s on s.id = p.id
 where p.is_moderator and (select count(*) from public.student_profiles where is_moderator) = 1
 on conflict (key) do nothing;
+insert into public.buddy_settings (key, value) values ('super_admin_email', '') on conflict (key) do nothing;
 
 create or replace function public.buddy_is_super_admin_user(uid uuid) returns boolean
 language sql stable security definer set search_path = public as
 $$
   select exists (
     select 1 from public.student_private s
-    where s.id = uid and s.institutional_email = lower(trim(public.buddy_setting('super_admin_email')))
+    where s.id = uid and s.institutional_email = nullif(lower(trim(public.buddy_setting('super_admin_email'))), '')
   )
 $$;
 revoke execute on function public.buddy_is_super_admin_user(uuid) from public, anon, authenticated;
