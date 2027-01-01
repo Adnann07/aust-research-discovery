@@ -8,7 +8,8 @@ export const SESSION_DAYS = 7
 const DAY_MS = 86_400_000
 
 export interface StudentSession {
-  studentId: string
+  /** null for visitors who chose not to enter an ID. */
+  studentId: string | null
   registeredAt: number
   expiresAt: number
   tracked: boolean
@@ -31,7 +32,8 @@ export function getSession(now = Date.now(), storage: Storage = localStorage): S
     const raw = storage.getItem(STORAGE_KEY)
     if (!raw) return null
     const s = JSON.parse(raw) as StudentSession
-    if (!s.studentId || !s.expiresAt || s.expiresAt <= now || !normalizeStudentId(s.studentId)) {
+    const validId = s.studentId === null || (typeof s.studentId === 'string' && normalizeStudentId(s.studentId))
+    if (!validId || !s.expiresAt || s.expiresAt <= now) {
       storage.removeItem(STORAGE_KEY)
       return null
     }
@@ -42,7 +44,7 @@ export function getSession(now = Date.now(), storage: Storage = localStorage): S
   }
 }
 
-export function saveSession(studentId: string, tracked: boolean, now = Date.now(), storage: Storage = localStorage): StudentSession {
+export function saveSession(studentId: string | null, tracked: boolean, now = Date.now(), storage: Storage = localStorage): StudentSession {
   const s: StudentSession = { studentId, registeredAt: now, expiresAt: now + SESSION_DAYS * DAY_MS, tracked }
   storage.setItem(STORAGE_KEY, JSON.stringify(s))
   return s

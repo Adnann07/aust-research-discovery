@@ -8,7 +8,7 @@ import { useStudent } from '@/hooks/useStudent'
 import { normalizeStudentId, SESSION_DAYS } from '@/lib/student'
 
 export function StudentGate({ children }: { children: ReactNode }) {
-  const { session, register } = useStudent()
+  const { session, register, continueAsVisitor } = useStudent()
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -36,7 +36,7 @@ export function StudentGate({ children }: { children: ReactNode }) {
           <DialogTitle>Welcome to Austify</DialogTitle>
           <DialogDescription id="gate-desc">
             An independent student project for finding AUST research supervisors. It is not an official AUST website and is not affiliated
-            with AUST. Enter your student ID (no password needed) so we can count weekly usage. You will not be asked again on this device
+            with AUST. Enter your student ID (no password needed) so we can count weekly usage, or continue as a visitor. You will not be asked again on this device
             for {SESSION_DAYS} days.
           </DialogDescription>
           <form onSubmit={submit} className="space-y-3">
@@ -59,6 +59,9 @@ export function StudentGate({ children }: { children: ReactNode }) {
             <Button type="submit" className="w-full" disabled={busy}>
               {busy && <Loader2 className="animate-spin" />}
               Continue
+            </Button>
+            <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={continueAsVisitor}>
+              I'm a visitor
             </Button>
           </form>
           <p className="flex gap-2 text-xs text-muted-foreground">

@@ -8,7 +8,9 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/textarea'
 import { Notice, Spinner } from '@/components/buddy/common'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
+import { useStudent } from '@/hooks/useStudent'
 import { clearReturnPath, completeRegistration, pendingReturnPath, signInWithGoogle } from '@/lib/buddy'
+import { normalizeStudentId } from '@/lib/student'
 import { BUDDY_DEPARTMENTS, BUDDY_EMAIL_DOMAIN, BUDDY_UNAUTHORIZED_MESSAGE, normalizeBuddyStudentId, safeBuddyReturnPath } from '@/lib/buddyConfig'
 
 /** Reads an error Supabase Auth appended to the redirect URL (query for PKCE, hash for implicit). */
@@ -25,6 +27,7 @@ export function BuddyAuthPage() {
   const { configured, loading, session, googleVerified, verified, profile, signOut } = useBuddyAuth()
   const location = useLocation()
   const navigate = useNavigate()
+  const { session: student } = useStudent()
   const [from] = useState(() => safeBuddyReturnPath((location.state as { from?: string } | null)?.from ?? pendingReturnPath()))
   const [oauthError] = useState(() => oauthErrorFrom(location.search, location.hash))
 
@@ -71,7 +74,7 @@ export function BuddyAuthPage() {
 
       <Card>
         <CardContent className="pt-6">
-          {needsGoogle ? <GoogleSignIn from={from} /> : !profile ? <CompleteRegistrationForm /> : null}
+          {needsGoogle ? (student?.studentId ? <GoogleSignIn from={from} /> : <StudentIdStep />) : !profile ? <CompleteRegistrationForm /> : null}
           {session && googleVerified && (
             <p className="mt-3 text-center text-xs text-muted-foreground">
               Signed in as {session.user.email}.{' '}
@@ -111,10 +114,36 @@ function GoogleSignIn({ from }: { from: string }) {
   )
 }
 
+/** Visitors who skipped the entry popup must give their student ID before they can sign in with Google. */
+function StudentIdStep() {
+  const { register } = useStudent()
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const id = normalizeStudentId(value)
+    if (!id) return setError('Enter your AUST student ID: digits only, up to 19.')
+    setBusy(true)
+    await register(id)
+    setBusy(false)
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3" noValidate>
+      <p className="text-sm">You're browsing as a visitor. Enter your AUST student ID first, then sign in with your @{BUDDY_EMAIL_DOMAIN} Google account.</p>
+      <Field id="rb-gate-sid" label="AUST student ID" error={error}>
+        <Input id="rb-gate-sid" inputMode="numeric" autoComplete="off" value={value} onChange={(e) => { setValue(e.target.value); setError('') }} placeholder="e.g. 200104123" />
+      </Field>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Saving…' : 'Continue'}</Button>
+    </form>
+  )
+}
+
 function CompleteRegistrationForm() {
   const { session, refreshProfile } = useBuddyAuth()
+  const { session: student } = useStudent()
   const meta = (session?.user.user_metadata ?? {}) as { full_name?: string; name?: string }
-  const [form, setForm] = useState({ fullName: meta.full_name ?? meta.name ?? '', studentId: '', department: '', level: '' })
+  const [form, setForm] = useState({ fullName: meta.full_name ?? meta.name ?? '', studentId: student?.studentId ?? '', department: '', level: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

@@ -83,7 +83,7 @@ export function SearchPage() {
   }, [engine, topics, mode, includeRelated, ev.interests, ev.publications, ev.projects])
 
   useEffect(() => {
-    if (!session || !topics.length) return
+    if (!session?.studentId || !topics.length) return
     const key = `${mode}|${topics.join('|')}`
     if (key === lastTracked.current) return
     lastTracked.current = key
