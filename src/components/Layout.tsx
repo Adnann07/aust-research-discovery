@@ -23,8 +23,8 @@ export function Layout() {
               <GraduationCap className="h-5 w-5" />
             </span>
             <span className="hidden leading-tight sm:block">
-              AUST Research Discovery
-              <span className="block text-xs font-normal text-muted-foreground">Unofficial student project · not affiliated with AUST</span>
+              Austify
+              <span className="block text-xs font-normal text-muted-foreground">Research Ecosystem, built for AUSTians</span>
             </span>
           </Link>
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">

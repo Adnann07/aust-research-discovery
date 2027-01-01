@@ -9,6 +9,7 @@ import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import { deleteCategory, listCategories, listReports, lockModeration, saveCategory, setReportStatus, unlockModeration, type Category, type Report } from '@/lib/buddy'
 import { formatDate } from '@/lib/utils'
 import { AdminPasswordCard } from '@/components/buddy/AdminPasswordCard'
+import { MembersCard } from '@/components/buddy/MembersCard'
 
 export function BuddyModerationPage() {
   const { profile, modUnlocked, refreshModeration } = useBuddyAuth()
@@ -91,9 +92,10 @@ export function BuddyModerationPage() {
               </div>
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">Remove posts from the post page. Hide comments on the post page. Suspend accounts with the set_student_suspended database function.</p>
+          <p className="text-xs text-muted-foreground">Remove posts from the post page. Hide comments on the post page. Ban accounts under Members.</p>
         </CardContent>
       </Card>
+      <MembersCard />
       <Card>
         <CardHeader><CardTitle className="text-base">Research categories</CardTitle></CardHeader>
         <CardContent className="space-y-2">
