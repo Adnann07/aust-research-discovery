@@ -75,6 +75,16 @@ export interface Interest {
   student?: Pick<StudentProfile, 'id' | 'full_name' | 'department' | 'academic_level' | 'research_interests' | 'technical_skills'> | null
 }
 
+export interface InterestReply {
+  id: string
+  interest_id: string
+  author_id: string
+  content: string
+  created_at: string
+  updated_at: string
+  author?: AuthorSummary | null
+}
+
 export interface Report {
   id: string
   reporter_id: string
@@ -214,7 +224,7 @@ export async function withdrawInterest(postId: string, userId: string) {
   check(await db().from('research_interests').delete().eq('post_id', postId).eq('student_id', userId))
 }
 
-/** Only returns rows for the post author (enforced by RLS). */
+/** Public list of students interested in a post. */
 export async function interestedStudents(postId: string): Promise<Interest[]> {
   const rows = check(await db().from('research_interests').select('*').eq('post_id', postId).order('created_at')) as Interest[]
   const ids = rows.map((r) => r.student_id)
@@ -222,6 +232,21 @@ export async function interestedStudents(postId: string): Promise<Interest[]> {
   const people = check(await db().from('student_profiles').select('id, full_name, department, academic_level, research_interests, technical_skills').in('id', ids)) as NonNullable<Interest['student']>[]
   const byId = new Map(people.map((p) => [p.id, p]))
   return rows.map((r) => ({ ...r, student: byId.get(r.student_id) ?? null }))
+}
+
+export async function listInterestReplies(interestIds: string[]): Promise<InterestReply[]> {
+  if (!interestIds.length) return []
+  const rows = check(await db().from('research_interest_replies').select('*').in('interest_id', interestIds).order('created_at')) as InterestReply[]
+  return attachAuthors(rows)
+}
+
+/** Only the post author and the student who expressed this interest may reply (enforced by RLS). */
+export async function addInterestReply(interestId: string, content: string) {
+  check(await db().from('research_interest_replies').insert({ interest_id: interestId, content: content.trim() }))
+}
+
+export async function deleteInterestReply(id: string) {
+  check(await db().from('research_interest_replies').delete().eq('id', id))
 }
 
 export async function listComments(postId: string): Promise<ResearchComment[]> {

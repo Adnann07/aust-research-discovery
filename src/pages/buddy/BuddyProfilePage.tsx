@@ -49,7 +49,7 @@ export function BuddyProfilePage() {
     <Card>
       <CardHeader>
         <CardTitle>My research profile</CardTitle>
-        <CardDescription>Visible to verified Research Buddy members only. Post authors see your interests and skills when you express interest in their post.</CardDescription>
+        <CardDescription>Your name, department, level, research interests and skills are shown publicly on posts you publish, comment on or express interest in.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="space-y-4">
