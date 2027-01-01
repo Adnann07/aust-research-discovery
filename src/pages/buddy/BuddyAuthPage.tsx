@@ -1,48 +1,68 @@
-import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Select } from '@/components/ui/textarea'
 import { Notice, Spinner } from '@/components/buddy/common'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
-import { supabase } from '@/lib/supabase'
-import { getProfile, unlockModeration } from '@/lib/buddy'
-import { BUDDY_DEPARTMENTS, BUDDY_EMAIL_DOMAIN, normalizeBuddyStudentId, normalizeInstitutionalEmail } from '@/lib/buddyConfig'
+import { clearReturnPath, completeRegistration, pendingReturnPath, signInWithGoogle } from '@/lib/buddy'
+import { BUDDY_DEPARTMENTS, BUDDY_EMAIL_DOMAIN, BUDDY_UNAUTHORIZED_MESSAGE, normalizeBuddyStudentId, safeBuddyReturnPath } from '@/lib/buddyConfig'
 
-const MIN_PASSWORD = 8
+/** Reads an error Supabase Auth appended to the redirect URL (query for PKCE, hash for implicit). */
+function oauthErrorFrom(search: string, hash: string): string {
+  const q = new URLSearchParams(search)
+  const h = new URLSearchParams(hash.replace(/^#/, ''))
+  if (!q.get('error') && !h.get('error')) return ''
+  const desc = q.get('error_description') ?? h.get('error_description') ?? ''
+  if (/exclusively available|domain not allowed/i.test(desc)) return BUDDY_UNAUTHORIZED_MESSAGE
+  return `Google sign-in did not complete${desc ? `: ${desc}` : '.'}`
+}
 
 export function BuddyAuthPage() {
-  const { configured, loading, session, verified, profile, signOut } = useBuddyAuth()
+  const { configured, loading, session, googleVerified, verified, profile, signOut } = useBuddyAuth()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/buddy'
-  const [tab, setTab] = useState('register')
+  const navigate = useNavigate()
+  const from = safeBuddyReturnPath((location.state as { from?: string } | null)?.from ?? pendingReturnPath())
+  const [oauthError] = useState(() => oauthErrorFrom(location.search, location.hash))
+
+  useEffect(() => {
+    // Drop error parameters from the address bar once they have been read.
+    if (oauthError) navigate(location.pathname, { replace: true, state: location.state })
+  }, [oauthError, navigate, location.pathname, location.state])
 
   if (!configured) return <div className="container max-w-lg py-8"><Notice kind="error">Research Buddy is not configured on this deployment.</Notice></div>
   if (loading) return <Spinner />
-  if (verified) return <Navigate to={from} replace />
+  if (verified) {
+    clearReturnPath()
+    return <Navigate to={from} replace />
+  }
 
+  const needsGoogle = !session || !googleVerified
   return (
     <div className="container max-w-lg space-y-4 py-8">
       <div className="text-center">
         <Users className="mx-auto h-10 w-10 text-primary" />
         <h1 className="mt-2 text-2xl font-bold">Research Buddy Network</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Register with your AUST email address to post ideas, comment and find research partners. All discussion happens in public comment threads.
+          Sign in with your AUST Google account (@{BUDDY_EMAIL_DOMAIN}) to post ideas, comment and find research partners. All discussion
+          happens in public comment threads.
         </p>
       </div>
 
       <Notice kind="info">
-        This is an independent student project, not an official AUST login, and it is not affiliated with AUST. Your AUST email address is only
-        used to check that you are a student. <strong>Create a new password for this site. Do not use your AUST email or portal password.</strong>
+        This is an independent student project, not an official AUST website, and it is not affiliated with AUST. You sign in on Google's own
+        page, so <strong>this site never sees or stores your password</strong>. We only receive your name and verified email address from Google.
       </Notice>
 
-      {session && !profile && (
+      {oauthError && <Notice kind="error">{oauthError}</Notice>}
+      {session && !googleVerified && (
         <Notice kind="error">
-          No Research Buddy profile exists for this account. Register again with your student details, or contact the site administrators.{' '}
+          {profile
+            ? `Password sign-in has been replaced by Google sign-in. Continue with the Google account for ${session.user.email} to keep your profile and posts.`
+            : BUDDY_UNAUTHORIZED_MESSAGE}{' '}
           <button className="underline" onClick={() => void signOut()}>Sign out</button>
         </Notice>
       )}
@@ -50,14 +70,7 @@ export function BuddyAuthPage() {
 
       <Card>
         <CardContent className="pt-6">
-          <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="register">Register</TabsTrigger>
-              <TabsTrigger value="signin">Sign in</TabsTrigger>
-            </TabsList>
-            <TabsContent value="register"><RegisterForm /></TabsContent>
-            <TabsContent value="signin"><SignInForm /></TabsContent>
-          </Tabs>
+          {needsGoogle ? <GoogleSignIn from={from} /> : !profile ? <CompleteRegistrationForm /> : null}
         </CardContent>
       </Card>
       <p className="text-center text-xs text-muted-foreground">
@@ -67,16 +80,34 @@ export function BuddyAuthPage() {
   )
 }
 
-function authErrorMessage(err: { message?: string; status?: number } | null) {
-  const msg = err?.message ?? 'Something went wrong. Please try again.'
-  if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a while and try again.'
-  if (/invalid login credentials/i.test(msg)) return 'Wrong email or password.'
-  if (/^user already registered$/i.test(msg)) return 'An account with this email already exists. Sign in instead.'
-  return msg
+function GoogleSignIn({ from }: { from: string }) {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function start() {
+    setBusy(true)
+    setError('')
+    try {
+      await signInWithGoogle(from)
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="space-y-3">
+      <Button type="button" className="w-full" onClick={() => void start()} disabled={busy}>
+        <GoogleMark /> {busy ? 'Opening Google…' : 'Continue with Google'}
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">Only @{BUDDY_EMAIL_DOMAIN} Google accounts can join. New here? The same button creates your account.</p>
+      {error && <Notice kind="error">{error}</Notice>}
+    </div>
+  )
 }
 
-function RegisterForm() {
-  const [form, setForm] = useState({ fullName: '', studentId: '', email: '', department: '', level: '', password: '', confirm: '' })
+function CompleteRegistrationForm() {
+  const { session, refreshProfile } = useBuddyAuth()
+  const meta = (session?.user.user_metadata ?? {}) as { full_name?: string; name?: string }
+  const [form, setForm] = useState({ fullName: meta.full_name ?? meta.name ?? '', studentId: '', department: '', level: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -85,39 +116,32 @@ function RegisterForm() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     const errs: Record<string, string> = {}
-    const email = normalizeInstitutionalEmail(form.email)
     const sid = normalizeBuddyStudentId(form.studentId)
     if (form.fullName.trim().length < 2) errs.fullName = 'Enter your full name.'
     if (!sid) errs.studentId = 'Enter your AUST student ID (9 or 11 digits).'
-    if (!email) errs.email = `Use your AUST email ending in @${BUDDY_EMAIL_DOMAIN}.`
     if (!form.department) errs.department = 'Choose your department.'
-    if (form.password.length < MIN_PASSWORD) errs.password = `Use at least ${MIN_PASSWORD} characters.`
-    else if (form.password !== form.confirm) errs.confirm = 'Passwords do not match.'
     setErrors(errs)
     setError('')
-    if (Object.keys(errs).length || !supabase) return
+    if (Object.keys(errs).length) return
     setBusy(true)
-    const { data, error: err } = await supabase.auth.signUp({
-      email: email!,
-      password: form.password,
-      options: { data: { full_name: form.fullName.trim(), student_id: sid, department: form.department, academic_level: form.level.trim() || null } },
-    })
-    setBusy(false)
-    if (err) return setError(authErrorMessage(err))
-    // Supabase returns a user with no identities instead of an error when the email is already registered.
-    if (!data.session || !data.user?.identities?.length) setError('An account with this email already exists. Sign in instead.')
+    try {
+      await completeRegistration({ fullName: form.fullName.trim(), studentId: sid!, department: form.department, level: form.level.trim() || null })
+      await refreshProfile()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
+    <form onSubmit={submit} className="space-y-3" noValidate>
+      <p className="text-sm">Signed in as <strong>{session?.user.email}</strong>. Add your student details once to finish joining.</p>
       <Field id="rb-name" label="Full name" error={errors.fullName}>
         <Input id="rb-name" autoComplete="name" value={form.fullName} onChange={set('fullName')} maxLength={120} />
       </Field>
       <Field id="rb-sid" label="AUST student ID" error={errors.studentId} hint="Kept private. One ID can be linked to only one account.">
         <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" maxLength={20} />
-      </Field>
-      <Field id="rb-email" label="AUST email address" error={errors.email} hint="We never ask for or access your AUST mailbox.">
-        <Input id="rb-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
       </Field>
       <Field id="rb-dept" label="Department" error={errors.department}>
         <Select id="rb-dept" value={form.department} onChange={set('department')}>
@@ -128,55 +152,20 @@ function RegisterForm() {
       <Field id="rb-level" label="Academic year / level (optional)">
         <Input id="rb-level" value={form.level} onChange={set('level')} placeholder="e.g. 3rd year, 2nd semester" maxLength={60} />
       </Field>
-      <Field id="rb-pw" label="New password for this site" error={errors.password} hint={`At least ${MIN_PASSWORD} characters. Do not reuse your AUST email password.`}>
-        <Input id="rb-pw" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
-      </Field>
-      <Field id="rb-pw2" label="Confirm password" error={errors.confirm}>
-        <Input id="rb-pw2" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} />
-      </Field>
       {error && <Notice kind="error">{error}</Notice>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</Button>
+      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Saving…' : 'Join Research Buddy'}</Button>
     </form>
   )
 }
 
-function SignInForm() {
-  const { refreshModeration } = useBuddyAuth()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const norm = normalizeInstitutionalEmail(email)
-    if (!norm) return setError(`Use your AUST email ending in @${BUDDY_EMAIL_DOMAIN}.`)
-    if (!password) return setError('Enter your password.')
-    if (!supabase) return
-    setBusy(true)
-    setError('')
-    const { data, error: err } = await supabase.auth.signInWithPassword({ email: norm, password })
-    if (!err && data.user) {
-      // Moderators whose password matches the admin password enter moderation mode straight away.
-      try {
-        if ((await getProfile(data.user.id))?.is_moderator && (await unlockModeration(password))) await refreshModeration()
-      } catch {
-        /* moderation stays locked; it can still be unlocked on the Moderation page */
-      }
-    }
-    setBusy(false)
-    if (err) setError(authErrorMessage(err))
-  }
+function GoogleMark() {
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
-      <Field id="rb-signin-email" label="AUST email address">
-        <Input id="rb-signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
-      </Field>
-      <Field id="rb-signin-pw" label="Research Buddy password" hint="The password you created on this site, not your AUST email password.">
-        <Input id="rb-signin-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </Field>
-      {error && <Notice kind="error">{error}</Notice>}
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
-    </form>
+    <svg viewBox="0 0 48 48" aria-hidden="true" className="h-4 w-4 rounded-sm bg-white p-px">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
+      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+    </svg>
   )
 }
 

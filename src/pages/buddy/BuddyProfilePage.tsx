@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, Textarea } from '@/components/ui/textarea'
 import { Notice } from '@/components/buddy/common'
-import { ChangePasswordCard } from '@/components/buddy/ChangePasswordCard'
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { getMyPrivate, updateProfile } from '@/lib/buddy'
 import { BUDDY_DEPARTMENTS, splitList } from '@/lib/buddyConfig'
@@ -78,7 +77,6 @@ export function BuddyProfilePage() {
         </form>
       </CardContent>
     </Card>
-    <ChangePasswordCard />
     </div>
   )
 }

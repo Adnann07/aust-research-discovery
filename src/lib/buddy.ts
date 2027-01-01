@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import { BUDDY_EMAIL_DOMAIN, safeBuddyReturnPath } from '@/lib/buddyConfig'
 
 export interface StudentProfile {
   id: string
@@ -284,29 +285,42 @@ export async function unlockModeration(password: string): Promise<boolean> {
   return Boolean(check(await db().rpc('unlock_moderation', { password })))
 }
 
-/** Re-checks the current password, updates the login password, then optionally rotates the shared admin password (moderators). */
-export async function changePassword(email: string, current: string, next: string, alsoAdmin: boolean) {
-  const { error } = await db().auth.signInWithPassword({ email, password: current })
-  if (error) throw new Error('Your current password is incorrect.')
-  const rotateAdmin = async (to: string) =>
-    Boolean(check(await db().rpc('change_admin_password', { current_password: current, new_password: to })))
-  // Re-saving the same admin password verifies it before anything changes.
-  if (alsoAdmin && !(await rotateAdmin(current)))
-    throw new Error('Your current password is not the admin password, so nothing was changed. Untick the admin option to change only your login password.')
-  const { error: err } = await db().auth.updateUser({ password: next })
-  if (err) throw new Error(err.message)
-  if (!alsoAdmin) return
-  let rotated = false
-  try {
-    rotated = await rotateAdmin(next)
-  } catch {
-    rotated = false
-  }
-  if (rotated) return
-  const { error: restoreErr } = await db().auth.updateUser({ password: current })
-  throw new Error(restoreErr
-    ? 'Your login password was changed, but the admin password was not. Use your new password to sign in and your old one to unlock moderation.'
-    : 'The admin password could not be changed, so nothing was changed. Please try again.')
+/** Rotates the shared admin password used to unlock moderation. Returns false when the current one is wrong. */
+export async function changeAdminPassword(current: string, next: string): Promise<boolean> {
+  return Boolean(check(await db().rpc('change_admin_password', { current_password: current, new_password: next })))
+}
+
+const RETURN_KEY = 'rb-return-to'
+
+/** Starts Google sign-in; Google shows its own account page, so this site never handles a password. */
+export async function signInWithGoogle(returnTo: string) {
+  sessionStorage.setItem(RETURN_KEY, safeBuddyReturnPath(returnTo))
+  const { error } = await db().auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/buddy/auth`,
+      queryParams: { hd: BUDDY_EMAIL_DOMAIN, prompt: 'select_account' },
+    },
+  })
+  if (error) throw new Error(error.message)
+}
+
+export function pendingReturnPath(): string | null {
+  return sessionStorage.getItem(RETURN_KEY)
+}
+
+export function clearReturnPath() {
+  sessionStorage.removeItem(RETURN_KEY)
+}
+
+/** Creates the profile for a signed-in Google account (checked server-side by complete_buddy_registration). */
+export async function completeRegistration(input: { fullName: string; studentId: string; department: string; level: string | null }) {
+  check(await db().rpc('complete_buddy_registration', {
+    full_name: input.fullName,
+    student_id: input.studentId,
+    department: input.department,
+    academic_level: input.level,
+  }))
 }
 
 export async function lockModeration() {

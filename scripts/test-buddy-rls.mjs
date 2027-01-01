@@ -28,6 +28,8 @@ async function makeUser(tag, sid, meta = true) {
   const { data, error } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,
+    // Stands in for a linked Google identity, which the admin API cannot create.
+    app_metadata: { buddy_admin_verified: true },
     user_metadata: meta ? { full_name: `RLS Test ${tag}`, student_id: sid, department: 'Computer Science and Engineering' } : {},
   })
   if (error) throw new Error(`createUser ${tag}: ${error.message}`)
@@ -52,14 +54,17 @@ const post = (title) => ({
 })
 
 try {
-  // --- Sign-up rules enforced by the before-user-created hook -------------------------------------
+  // --- Sign-up rules: only Google accounts on the domain (before-user-created hook) ------------------
   const anon = createClient(URL, ANON, opts)
-  for (const bad of ['someone@gmail.com', `x@not${DOMAIN}`, `x@${DOMAIN}.evil.com`]) {
-    const r = await anon.auth.signInWithOtp({ email: bad, options: { data: { full_name: 'X Y', student_id: `${sidBase}001`, department: 'CSE' } } })
-    ok(Boolean(r.error) && /institutional/i.test(r.error.message), `sign-up rejected for ${bad}`, r.error?.message)
+  for (const email of ['someone@gmail.com', `x@not${DOMAIN}`, `x@${DOMAIN}.evil.com`, `rls-test-otp-${run}@${DOMAIN}`]) {
+    const r = await anon.auth.signInWithOtp({ email })
+    ok(Boolean(r.error) && /exclusively available to AUST students/i.test(r.error.message), `email sign-up rejected for ${email}`, r.error?.message)
   }
-  const badId = await anon.auth.signInWithOtp({ email: `rls-test-badid-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: '12ab', department: 'CSE' } } })
-  ok(Boolean(badId.error) && /student ID/i.test(badId.error.message), 'sign-up rejected for malformed student ID', badId.error?.message)
+  const pw = await anon.auth.signUp({ email: `rls-test-pw-${run}@${DOMAIN}`, password: `Pw-${run}-not-real` })
+  ok(Boolean(pw.error), 'email + password sign-up rejected', pw.error?.message)
+  const outsider = await admin.auth.admin.createUser({ email: `rls-test-outsider-${run}@gmail.com`, email_confirm: true })
+  if (outsider.data?.user) created.push(outsider.data.user.id)
+  ok(Boolean(outsider.error), 'no auth user can be created outside the domain, even by the admin API', outsider.error?.message)
 
   const A = await makeUser('a', `${sidBase}001`)
   const B = await makeUser('b', `${sidBase}002`)
@@ -72,10 +77,23 @@ try {
   ok(Boolean((await B.client.rpc('unlock_moderation', { password: 'x' })).error), 'non-moderators cannot try the admin password')
   await admin.from('moderator_unlocks').update({ unlocked_until: new Date(Date.now() + 3600e3).toISOString() }).eq('id', M.id)
 
-  const dupId = await anon.auth.signInWithOtp({ email: `rls-test-dup-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: `${sidBase}001`, department: 'CSE' } } })
-  ok(Boolean(dupId.error) && /already registered/i.test(dupId.error.message), 'sign-up rejected for already-used student ID', dupId.error?.message)
-  const dupLong = await anon.auth.signInWithOtp({ email: `rls-test-duplong-${run}@${DOMAIN}`, options: { data: { full_name: 'X Y', student_id: `20${sidBase}001`, department: 'CSE' } } })
-  ok(Boolean(dupLong.error) && /already registered/i.test(dupLong.error.message), 'sign-up rejected for the 11-digit form of an already-used 9-digit ID', dupLong.error?.message)
+  // --- Completing registration after Google sign-in ---------------------------------------------
+  const reg = (client, student_id) =>
+    client.rpc('complete_buddy_registration', { full_name: 'X Y', student_id, department: 'Computer Science and Engineering' })
+  ok(/already registered/i.test((await reg(A.client, `${sidBase}005`)).error?.message ?? ''), 'a registered student cannot register twice')
+  const unverified = await admin.auth.admin.createUser({ email: `rls-test-nogoogle-${run}@${DOMAIN}`, email_confirm: true })
+  if (unverified.error) throw new Error(`createUser nogoogle: ${unverified.error.message}`)
+  created.push(unverified.data.user.id)
+  const ulink = await admin.auth.admin.generateLink({ type: 'magiclink', email: unverified.data.user.email })
+  const U = createClient(URL, ANON, opts)
+  await U.auth.verifyOtp({ email: unverified.data.user.email, token: ulink.data.properties.email_otp, type: 'email' })
+  ok(/exclusively available to AUST students/i.test((await reg(U, `${sidBase}006`)).error?.message ?? ''), 'registration needs a verified Google identity')
+  ok(Boolean((await U.from('research_posts').insert(post(`No Google ${run}`))).error), 'an account without Google verification cannot post')
+  await admin.auth.admin.updateUserById(unverified.data.user.id, { app_metadata: { buddy_admin_verified: true } })
+  ok(/already registered/i.test((await reg(U, `${sidBase}001`)).error?.message ?? ''), 'registration rejected for an already-used student ID')
+  ok(/already registered/i.test((await reg(U, `20${sidBase}001`)).error?.message ?? ''), 'registration rejected for the 11-digit form of an already-used 9-digit ID')
+  ok(/valid AUST student ID/i.test((await reg(U, '12ab')).error?.message ?? ''), 'registration rejected for a malformed student ID')
+  ok(!(await reg(U, `${sidBase}006`)).error, 'a verified account can complete registration')
   const dupEmail = await admin.auth.admin.createUser({ email: A.email, email_confirm: true, user_metadata: { full_name: 'Dup', student_id: `${sidBase}009`, department: 'CSE' } })
   ok(Boolean(dupEmail.error), 'second account with the same email is rejected', dupEmail.error?.message)
 

@@ -2,13 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { moderationUnlocked, type StudentProfile } from '@/lib/buddy'
+import { isBuddyGoogleVerified } from '@/lib/buddyConfig'
 
 interface BuddyAuthValue {
   configured: boolean
   loading: boolean
   session: Session | null
   profile: StudentProfile | null
-  /** Email confirmed by Supabase and a profile row exists (created server-side on verification). */
+  /** Signed in with a Google account whose verified email is on the AUST domain (enforced server-side too). */
+  googleVerified: boolean
+  /** Google-verified, with a non-suspended profile row. */
   verified: boolean
   refreshProfile: () => Promise<void>
   /** Moderator role plus a current admin-password unlock (enforced server-side by is_moderator()). */
@@ -56,12 +59,14 @@ export function BuddyAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadProfile])
 
+  const googleVerified = isBuddyGoogleVerified(session?.user)
   const value: BuddyAuthValue = {
     configured: Boolean(supabase),
     loading,
     session,
     profile,
-    verified: Boolean(session?.user.email_confirmed_at && profile && !profile.is_suspended),
+    googleVerified,
+    verified: Boolean(googleVerified && session?.user.email_confirmed_at && profile && !profile.is_suspended),
     refreshProfile: () => loadProfile(session),
     modUnlocked,
     refreshModeration: async () => setModUnlocked(Boolean(profile?.is_moderator) && (await moderationUnlocked().catch(() => false))),
