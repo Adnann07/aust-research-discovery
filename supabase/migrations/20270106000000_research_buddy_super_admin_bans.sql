@@ -113,7 +113,7 @@ begin
   if student = auth.uid() then raise exception 'You cannot ban yourself.' using errcode = 'P0001'; end if;
   if public.buddy_is_super_admin_user(student) then raise exception 'The super admin cannot be banned.' using errcode = 'P0001'; end if;
   select * into s from public.student_private where id = student;
-  select is_moderator into target_mod from public.student_profiles where id = student;
+  select is_moderator into target_mod from public.student_profiles where id = student for update;
   if s.id is null then raise exception 'Student not found.' using errcode = 'P0001'; end if;
   if target_mod and not public.is_super_admin() then
     raise exception 'Only the super admin can ban a moderator.' using errcode = '42501';
