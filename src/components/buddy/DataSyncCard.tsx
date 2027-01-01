@@ -64,7 +64,7 @@ export function DataSyncCard() {
       <CardHeader><CardTitle className="text-base">Research data sync</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm">
         <p className="text-muted-foreground">
-          Data last updated {formatDate(data?.metadata.last_successful_sync)}. The weekly sync still runs every Saturday at 02:00; use this to refresh from aust.edu now.
+          Data last updated {formatDate(data?.metadata.last_successful_sync)}. The weekly sync still runs every Saturday at 02:00; a manual sync refetches every aust.edu page instead of reusing cached copies.
         </p>
         {error && <Notice kind="error">{error}</Notice>}
         <p>
