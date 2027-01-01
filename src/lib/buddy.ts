@@ -360,3 +360,40 @@ export async function updateProfile(id: string, patch: Partial<Omit<StudentProfi
 export async function getMyPrivate(): Promise<{ student_id: string; institutional_email: string } | null> {
   return check(await db().from('student_private').select('student_id, institutional_email').maybeSingle()) as { student_id: string; institutional_email: string } | null
 }
+
+export interface AdminStudent {
+  id: string
+  full_name: string
+  department: string
+  institutional_email: string
+  student_id: string
+  is_moderator: boolean
+  is_suspended: boolean
+  is_banned: boolean
+  is_super_admin: boolean
+  created_at: string
+}
+
+/** Moderators only: students with their private email and ID, so the right account can be banned. */
+export async function listStudentsForAdmin(search: string): Promise<AdminStudent[]> {
+  return check(await db().rpc('admin_list_students', { search: search.trim() || null })) as AdminStudent[]
+}
+
+/** True when the signed-in, unlocked moderator is the super admin. */
+export async function isSuperAdmin(): Promise<boolean> {
+  return Boolean(check(await db().rpc('is_super_admin')))
+}
+
+/** Permanently bans the student's email and student ID, so they cannot post again or re-register. */
+export async function banStudent(id: string, reason: string) {
+  check(await db().rpc('ban_student', { student: id, reason: reason.trim() || null }))
+}
+
+export async function unbanStudent(id: string) {
+  check(await db().rpc('unban_student', { student: id }))
+}
+
+/** Super admin only. */
+export async function setStudentModerator(id: string, moderator: boolean) {
+  check(await db().rpc('set_student_moderator', { student: id, moderator }))
+}

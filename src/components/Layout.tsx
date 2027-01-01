@@ -24,7 +24,7 @@ export function Layout() {
             </span>
             <span className="hidden leading-tight sm:block">
               AUST Research Discovery
-              <span className="block text-xs font-normal text-muted-foreground">Unofficial student project · not affiliated with AUST</span>
+              <span className="block text-xs font-normal text-muted-foreground">Unaffiliated with AUST RPO</span>
             </span>
           </Link>
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
