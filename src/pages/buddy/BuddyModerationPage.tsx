@@ -8,7 +8,6 @@ import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import { deleteCategory, listCategories, listReports, lockModeration, saveCategory, setReportStatus, unlockModeration, type Category, type Report } from '@/lib/buddy'
 import { formatDate } from '@/lib/utils'
-import { AdminPasswordCard } from '@/components/buddy/AdminPasswordCard'
 import { MembersCard } from '@/components/buddy/MembersCard'
 import { DataSyncCard } from '@/components/buddy/DataSyncCard'
 
@@ -122,7 +121,6 @@ export function BuddyModerationPage() {
           </ul>
         </CardContent>
       </Card>
-      <AdminPasswordCard />
     </div>
   )
 }
