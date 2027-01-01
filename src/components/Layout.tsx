@@ -24,7 +24,7 @@ export function Layout() {
             </span>
             <span className="hidden leading-tight sm:block">
               AUST Research Discovery
-              <span className="block text-xs font-normal text-muted-foreground">Ahsanullah University of Science and Technology</span>
+              <span className="block text-xs font-normal text-muted-foreground">Unofficial student project · not affiliated with AUST</span>
             </span>
           </Link>
           <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
@@ -56,7 +56,11 @@ export function Layout() {
             <a className="underline" href="https://www.aust.edu" target="_blank" rel="noreferrer">
               aust.edu
             </a>{' '}
-            and enriched with OpenAlex / Crossref metadata. Not an official AUST service.
+            and enriched with OpenAlex / Crossref metadata. Independent student project, not an official AUST service and not affiliated with
+            AUST. We never ask for your AUST email or portal password.{' '}
+            <a className="underline" href="https://github.com/Adnann07/aust-research-discovery" target="_blank" rel="noreferrer">
+              Source code
+            </a>
           </p>
           <p data-testid="last-updated">
             Research data last updated: <strong className="text-slate-700">{formatDate(data?.metadata.last_successful_sync)}</strong>

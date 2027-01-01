@@ -35,7 +35,9 @@ export function StudentGate({ children }: { children: ReactNode }) {
           </div>
           <DialogTitle>Welcome to AUST Research Discovery</DialogTitle>
           <DialogDescription id="gate-desc">
-            Enter your AUST student ID to continue. You will not be asked again on this device for {SESSION_DAYS} days.
+            An independent student project for finding AUST research supervisors. It is not an official AUST website and is not affiliated
+            with AUST. Enter your student ID (no password needed) so we can count weekly usage. You will not be asked again on this device
+            for {SESSION_DAYS} days.
           </DialogDescription>
           <form onSubmit={submit} className="space-y-3">
             <div className="space-y-1.5">
