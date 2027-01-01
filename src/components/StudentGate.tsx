@@ -33,7 +33,7 @@ export function StudentGate({ children }: { children: ReactNode }) {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
             <GraduationCap className="h-6 w-6" />
           </div>
-          <DialogTitle>Welcome to AUST Research Discovery</DialogTitle>
+          <DialogTitle>Welcome to Austify</DialogTitle>
           <DialogDescription id="gate-desc">
             An independent student project for finding AUST research supervisors. It is not an official AUST website and is not affiliated
             with AUST. Enter your student ID (no password needed) so we can count weekly usage. You will not be asked again on this device
