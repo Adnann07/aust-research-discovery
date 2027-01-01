@@ -4,7 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? '*').split(',').map((s) => s.trim())
-const ID_RE = /^\d{9}$/
+const ID_RE = /^\d{1,19}$/
 const MAX_SEARCHES_PER_DAY = 300
 
 function cors(origin: string | null) {

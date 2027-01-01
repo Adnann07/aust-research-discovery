@@ -14,16 +14,12 @@ export interface StudentSession {
   tracked: boolean
 }
 
-/** AUST student IDs are 9 digits (YY SS DD NNN), sometimes written with dots (20.01.04.123) or a full year (2020.01.04.123). */
+/** Student IDs are 1-19 digits with no letters or other characters, e.g. 200104123 or 00724105101019. */
+export const STUDENT_ID_RE = /^[0-9]{1,19}$/
+
 export function normalizeStudentId(raw: string): string | null {
-  let digits = raw.replace(/[\s.\-_/]/g, '')
-  if (/^20\d{9}$/.test(digits)) digits = digits.slice(2)
-  if (!/^\d{9}$/.test(digits)) return null
-  const year = Number(digits.slice(0, 2))
-  const semester = Number(digits.slice(2, 4))
-  const dept = Number(digits.slice(4, 6))
-  if (year < 1 || semester < 1 || semester > 2 || dept < 1 || dept > 20) return null
-  return digits
+  const id = raw.trim()
+  return STUDENT_ID_RE.test(id) ? id : null
 }
 
 export function maskStudentId(id: string) {

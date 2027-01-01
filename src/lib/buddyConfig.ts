@@ -2,7 +2,7 @@ import type { User } from '@supabase/supabase-js'
 
 /** Research Buddy settings. The database enforces the same rules (buddy_settings table); these give instant feedback. */
 export const BUDDY_EMAIL_DOMAIN = ((import.meta.env.VITE_STUDENT_EMAIL_DOMAIN as string | undefined) || 'aust.edu').toLowerCase()
-export const BUDDY_STUDENT_ID_PATTERN = new RegExp((import.meta.env.VITE_STUDENT_ID_PATTERN as string | undefined) || '^([0-9]{9}|[0-9]{11})$')
+export const BUDDY_STUDENT_ID_PATTERN = new RegExp((import.meta.env.VITE_STUDENT_ID_PATTERN as string | undefined) || '^[0-9]{1,19}$')
 
 export const RESEARCH_STAGES: Record<string, string> = {
   exploring: 'Exploring an idea',
@@ -52,7 +52,7 @@ export function normalizeInstitutionalEmail(raw: string, domain = BUDDY_EMAIL_DO
 }
 
 export function normalizeBuddyStudentId(raw: string, pattern = BUDDY_STUDENT_ID_PATTERN): string | null {
-  const id = raw.replace(/[\s.\-_/]/g, '')
+  const id = raw.trim()
   return pattern.test(id) ? id : null
 }
 
