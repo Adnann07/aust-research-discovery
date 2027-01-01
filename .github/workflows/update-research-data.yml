@@ -41,7 +41,7 @@ jobs:
         env:
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           SCRAPER_CONTACT_EMAIL: ${{ secrets.SCRAPER_CONTACT_EMAIL }}
-          CACHE_TTL_HOURS: ${{ github.event_name == 'workflow_dispatch' && '0' || '120' }} # manual runs refetch aust.edu pages
+          CACHE_TTL_HOURS: ${{ github.event_name == 'workflow_dispatch' && '0' || '24' }} # manual runs refetch every aust.edu page; weekly runs reuse only same-day copies
         run: |
           ARGS=""
           if [ "${{ inputs.skip_enrichment }}" = "true" ]; then ARGS="--skip-enrichment"; fi
