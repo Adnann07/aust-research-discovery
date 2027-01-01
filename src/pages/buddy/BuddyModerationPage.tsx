@@ -10,6 +10,7 @@ import { deleteCategory, listCategories, listReports, lockModeration, saveCatego
 import { formatDate } from '@/lib/utils'
 import { AdminPasswordCard } from '@/components/buddy/AdminPasswordCard'
 import { MembersCard } from '@/components/buddy/MembersCard'
+import { DataSyncCard } from '@/components/buddy/DataSyncCard'
 
 export function BuddyModerationPage() {
   const { profile, modUnlocked, refreshModeration } = useBuddyAuth()
@@ -96,6 +97,7 @@ export function BuddyModerationPage() {
         </CardContent>
       </Card>
       <MembersCard />
+      <DataSyncCard />
       <Card>
         <CardHeader><CardTitle className="text-base">Research categories</CardTitle></CardHeader>
         <CardContent className="space-y-2">

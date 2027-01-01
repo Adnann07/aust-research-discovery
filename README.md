@@ -73,7 +73,7 @@ npm run lint && npm run build
 4. Validation checks required fields, duplicate IDs, referential integrity, minimum counts and **mass deletions** (>15 % faculty/publications, >10 % projects). On failure the script exits with code 2 and `public/data` is untouched.
 5. Files are written to `scraper/.staging`, re-parsed, then swapped in atomically.
 
-The workflow runs weekly (Fri 20:00 UTC) and on **Run workflow** (`workflow_dispatch`), runs tests and a build, and commits `public/data` only if it changed. Vercel redeploys on that commit.
+The workflow runs weekly (Fri 20:00 UTC) and on **Run workflow** (`workflow_dispatch`), runs tests and a build, and commits `public/data` only if it changed. Vercel redeploys on that commit. The super admin can also start it from the **Research data sync** card on `/buddy/moderation`: `api/data-sync.ts` (a Vercel function) checks `is_super_admin()` with the caller's Supabase session, then dispatches the workflow using `GITHUB_DISPATCH_TOKEN`, a fine-grained token with **Actions: read and write** on this repository only, set as a Vercel environment variable.
 
 ## Supabase usage tracking (optional)
 

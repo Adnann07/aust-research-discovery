@@ -397,3 +397,27 @@ export async function unbanStudent(id: string) {
 export async function setStudentModerator(id: string, moderator: boolean) {
   check(await db().rpc('set_student_moderator', { student: id, moderator }))
 }
+
+export interface DataSyncRun {
+  status: string
+  conclusion: string | null
+  created_at: string
+  updated_at: string
+  html_url: string
+  event: string
+}
+
+async function dataSyncRequest(method: 'GET' | 'POST', body?: unknown): Promise<DataSyncRun | null> {
+  const { data } = await db().auth.getSession()
+  const res = await fetch('/api/data-sync', {
+    method,
+    headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const payload = (await res.json().catch(() => ({}))) as { run?: DataSyncRun | null; error?: string }
+  if (!res.ok) throw new Error(payload.error || `Data sync request failed (${res.status}).`)
+  return payload.run ?? null
+}
+
+export const getDataSyncStatus = () => dataSyncRequest('GET')
+export const startDataSync = (skipEnrichment: boolean) => dataSyncRequest('POST', { skip_enrichment: skipEnrichment })
