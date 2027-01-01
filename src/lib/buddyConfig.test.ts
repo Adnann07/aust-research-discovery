@@ -12,11 +12,11 @@ describe('normalizeInstitutionalEmail', () => {
 })
 
 describe('normalizeBuddyStudentId', () => {
-  it('strips separators', () => expect(normalizeBuddyStudentId('20.01.04.123', /^[0-9]{9}$/)).toBe('200104123'))
-  it('rejects malformed IDs', () => {
-    expect(normalizeBuddyStudentId('12345', /^[0-9]{9}$/)).toBeNull()
-    expect(normalizeBuddyStudentId('20010412a', /^[0-9]{9}$/)).toBeNull()
+  it('accepts up to 19 digits', () => {
+    expect(normalizeBuddyStudentId('00724105101019')).toBe('00724105101019')
+    expect(normalizeBuddyStudentId(' 200104123 ')).toBe('200104123')
   })
+  it.each(['20.01.04.123', '20010412a', '2001-04123', '12345678901234567890', ''])('rejects %s', (id) => expect(normalizeBuddyStudentId(id)).toBeNull())
 })
 
 describe('splitList', () => {

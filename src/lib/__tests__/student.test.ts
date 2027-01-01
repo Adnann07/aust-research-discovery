@@ -12,13 +12,15 @@ class MemStorage {
 }
 
 describe('student identification', () => {
-  it('validates AUST student ID formats', () => {
+  it('accepts 1-19 digits only', () => {
     expect(normalizeStudentId('200104123')).toBe('200104123')
-    expect(normalizeStudentId('20.01.04.123')).toBe('200104123')
-    expect(normalizeStudentId('2001041234')).toBeNull()
-    expect(normalizeStudentId('2020.01.04.123')).toBe('200104123')
+    expect(normalizeStudentId(' 00724105101019 ')).toBe('00724105101019')
+    expect(normalizeStudentId('1234567890123456789')).toBe('1234567890123456789')
+    expect(normalizeStudentId('12345678901234567890')).toBeNull()
+    expect(normalizeStudentId('20.01.04.123')).toBeNull()
+    expect(normalizeStudentId('2001O4123')).toBeNull()
     expect(normalizeStudentId('abc')).toBeNull()
-    expect(normalizeStudentId('200304123')).toBeNull()
+    expect(normalizeStudentId('')).toBeNull()
   })
   it('masks ID for display', () => {
     expect(maskStudentId('200104123')).not.toContain('0104')

@@ -17,7 +17,7 @@ export function StudentGate({ children }: { children: ReactNode }) {
     e.preventDefault()
     const id = normalizeStudentId(value)
     if (!id) {
-      setError('Enter a valid 9-digit AUST student ID, e.g. 200104123 or 20.01.04.123')
+      setError('Enter your AUST student ID using digits only (up to 19), e.g. 200104123')
       return
     }
     setBusy(true)

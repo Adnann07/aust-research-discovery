@@ -125,7 +125,7 @@ function CompleteRegistrationForm() {
     const errs: Record<string, string> = {}
     const sid = normalizeBuddyStudentId(form.studentId)
     if (form.fullName.trim().length < 2) errs.fullName = 'Enter your full name.'
-    if (!sid) errs.studentId = 'Enter your AUST student ID (9 or 11 digits).'
+    if (!sid) errs.studentId = 'Enter your AUST student ID: digits only, up to 19.'
     if (!form.department) errs.department = 'Choose your department.'
     setErrors(errs)
     setError('')
@@ -148,7 +148,7 @@ function CompleteRegistrationForm() {
         <Input id="rb-name" autoComplete="name" value={form.fullName} onChange={set('fullName')} maxLength={120} />
       </Field>
       <Field id="rb-sid" label="AUST student ID" error={errors.studentId} hint="Kept private. One ID can be linked to only one account.">
-        <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" maxLength={20} />
+        <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" />
       </Field>
       <Field id="rb-dept" label="Department" error={errors.department}>
         <Select id="rb-dept" value={form.department} onChange={set('department')}>
