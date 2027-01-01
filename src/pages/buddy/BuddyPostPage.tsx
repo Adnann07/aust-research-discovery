@@ -10,8 +10,9 @@ import { ConfirmDialog, EmptyState, Notice, ReportDialog, Spinner, StatusBadge, 
 import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import {
-  addComment, addInterest, deleteComment, deletePost, editComment, getPost, hasInterest, interestedStudents, listComments,
-  moderatePost, reportContent, setCommentHidden, updatePost, withdrawInterest, type Interest, type ResearchComment, type ResearchPost,
+  addComment, addInterest, addInterestReply, deleteComment, deleteInterestReply, deletePost, editComment, getPost, hasInterest,
+  interestedStudents, listComments, listInterestReplies, moderatePost, reportContent, setCommentHidden, updatePost, withdrawInterest,
+  type Interest, type InterestReply, type ResearchComment, type ResearchPost,
 } from '@/lib/buddy'
 import { COLLAB_STATUSES, RESEARCH_STAGES, SUPERVISOR_STATUSES } from '@/lib/buddyConfig'
 import { formatDate } from '@/lib/utils'
@@ -26,6 +27,7 @@ export function BuddyPostPage() {
   const [post, setPost] = useState<ResearchPost | null | undefined>(undefined)
   const [interested, setInterested] = useState(false)
   const [interests, setInterests] = useState<Interest[]>([])
+  const [replies, setReplies] = useState<InterestReply[]>([])
   const [comments, setComments] = useState<ResearchComment[]>([])
   const [flash, setFlash] = useState((location.state as { flash?: string } | null)?.flash ?? '')
   const [error, setError] = useState('')
@@ -42,10 +44,11 @@ export function BuddyPostPage() {
       const p = await getPost(id)
       setPost(p)
       if (!p) return
-      const [c, mine] = await Promise.all([listComments(id), uid ? hasInterest(id, uid) : Promise.resolve(false)])
+      const [c, mine, ints] = await Promise.all([listComments(id), uid ? hasInterest(id, uid) : Promise.resolve(false), interestedStudents(id)])
       setComments(c)
       setInterested(mine)
-      if (p.author_id === uid) setInterests(await interestedStudents(id))
+      setInterests(ints)
+      setReplies(await listInterestReplies(ints.map((i) => i.id)).catch(() => []))
     } catch (e) {
       setError((e as Error).message)
       setPost((p) => p ?? null)
@@ -134,7 +137,7 @@ export function BuddyPostPage() {
                   <Label htmlFor="interest-note" className="text-xs">Optional note for the author (skills or interests you bring)</Label>
                   <Textarea id="interest-note" className="min-h-[44px]" rows={1} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} disabled={closed} />
                 </div>
-                <Button size="sm" disabled={busy || closed} onClick={() => run(async () => { await addInterest(post.id, note); setNote('') }, 'Interest recorded. The author can now see your name, department and skills.')}>
+                <Button size="sm" disabled={busy || closed} onClick={() => run(async () => { await addInterest(post.id, note); setNote('') }, 'Interest recorded. It is listed publicly on this post.')}>
                   Express interest
                 </Button>
               </div>
@@ -150,32 +153,14 @@ export function BuddyPostPage() {
         </CardContent>
       </Card>
 
-      {isAuthor && (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Interested students ({interests.length})</CardTitle></CardHeader>
-          <CardContent>
-            {interests.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nobody has expressed interest yet.</p>
-            ) : (
-              <ul className="divide-y">
-                {interests.map((i) => (
-                  <li key={i.id} className="py-3 text-sm">
-                    <p className="font-medium">{i.student?.full_name} <span className="font-normal text-muted-foreground">· {i.student?.department}{i.student?.academic_level && ` · ${i.student.academic_level}`}</span></p>
-                    {i.note && <p className="mt-1 whitespace-pre-line text-slate-700">“{i.note}”</p>}
-                    {(i.student?.research_interests.length || i.student?.technical_skills.length) ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {i.student?.research_interests.length ? `Interests: ${i.student.research_interests.join(', ')}. ` : ''}
-                        {i.student?.technical_skills.length ? `Skills: ${i.student.technical_skills.join(', ')}.` : ''}
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-muted-foreground">Reply to interested students in the public discussion below.</p>
-          </CardContent>
-        </Card>
-      )}
+      <InterestedStudents
+        interests={interests}
+        replies={replies}
+        uid={verified ? uid : ''}
+        postAuthor={post.author_id}
+        closed={closed}
+        onChange={reload}
+      />
 
       <Comments post={post} comments={comments} uid={verified ? uid : ''} canModerate={isAuthor || isMod} closed={closed} onChange={reload} />
 
@@ -197,6 +182,102 @@ export function BuddyPostPage() {
       />
       <ReportDialog open={reportPost} onOpenChange={setReportPost} what="post" onSubmit={async (r) => { await reportContent({ postId: post.id }, r); setFlash('Report sent to moderators.') }} />
     </div>
+  )
+}
+
+function InterestedStudents({ interests, replies, uid, postAuthor, closed, onChange }: {
+  interests: Interest[]; replies: InterestReply[]; uid: string; postAuthor: string; closed: boolean; onChange: () => Promise<void>
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Interested students ({interests.length})</CardTitle>
+        <p className="text-xs text-muted-foreground">Public. The post author and each interested student can reply in that student’s thread.</p>
+      </CardHeader>
+      <CardContent>
+        {interests.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody has expressed interest yet.</p>
+        ) : (
+          <ul className="divide-y">
+            {interests.map((i) => (
+              <InterestThread
+                key={i.id}
+                interest={i}
+                replies={replies.filter((r) => r.interest_id === i.id)}
+                uid={uid}
+                postAuthor={postAuthor}
+                canReply={Boolean(uid) && !closed && (uid === postAuthor || uid === i.student_id)}
+                onChange={onChange}
+              />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function InterestThread({ interest: i, replies, uid, postAuthor, canReply, onChange }: {
+  interest: Interest; replies: InterestReply[]; uid: string; postAuthor: string; canReply: boolean; onChange: () => Promise<void>
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError('')
+    try {
+      await fn()
+      await onChange()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="py-3 text-sm">
+      <p className="font-medium">{i.student?.full_name ?? 'Student'} <span className="font-normal text-muted-foreground">· {i.student?.department}{i.student?.academic_level && ` · ${i.student.academic_level}`} · {formatDate(i.created_at)}</span></p>
+      {i.note && <p className="mt-1 whitespace-pre-line text-slate-700">“{i.note}”</p>}
+      {(i.student?.research_interests?.length || i.student?.technical_skills?.length) ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {i.student?.research_interests?.length ? `Interests: ${i.student.research_interests.join(', ')}. ` : ''}
+          {i.student?.technical_skills?.length ? `Skills: ${i.student.technical_skills.join(', ')}.` : ''}
+        </p>
+      ) : null}
+      {replies.length > 0 && (
+        <div className="ml-6 mt-2 space-y-2 border-l-2 pl-4">
+          {replies.map((r) => (
+            <div key={r.id} className="rounded-md border bg-white p-3">
+              <p className="text-xs text-muted-foreground">
+                <span className="font-medium text-slate-800">{r.author?.full_name ?? 'Student'}</span>
+                {r.author_id === postAuthor && <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">Author</Badge>}
+                {' '}· {formatDate(r.created_at)}
+              </p>
+              <p className="mt-1 whitespace-pre-line text-sm text-slate-800">{r.content}</p>
+              {r.author_id === uid && (
+                <Button size="sm" variant="ghost" className="mt-1 h-7 px-2 text-xs text-red-700" disabled={busy} onClick={() => act(() => deleteInterestReply(r.id))}>Delete</Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {canReply && (
+        <form
+          className="ml-6 mt-2 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (text.trim()) void act(async () => { await addInterestReply(i.id, text); setText('') })
+          }}
+        >
+          <Label htmlFor={`ireply-${i.id}`} className="sr-only">Reply to {i.student?.full_name}</Label>
+          <Textarea id={`ireply-${i.id}`} className="min-h-[44px]" rows={1} value={text} onChange={(e) => setText(e.target.value)} maxLength={3000} placeholder="Write a public reply…" />
+          <Button size="sm" type="submit" disabled={busy || !text.trim()}>{busy ? 'Replying…' : 'Reply'}</Button>
+        </form>
+      )}
+      {error && <div className="mt-2"><Notice kind="error">{error}</Notice></div>}
+    </li>
   )
 }
 

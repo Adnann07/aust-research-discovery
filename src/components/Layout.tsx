@@ -1,10 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, Database, FlaskConical, GraduationCap, LogOut, Network, Search, Users } from 'lucide-react'
+import { BookOpen, Database, FlaskConical, GraduationCap, Network, Search, Users } from 'lucide-react'
 import { useData } from '@/hooks/useDataset'
-import { useStudent } from '@/hooks/useStudent'
-import { maskStudentId } from '@/lib/student'
 import { cn, formatDate } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 
 const NAV = [
   { to: '/', label: 'Find Faculty', icon: Search, end: true },
@@ -17,7 +14,6 @@ const NAV = [
 
 export function Layout() {
   const { data } = useData()
-  const { session, signOut } = useStudent()
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
@@ -48,14 +44,6 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
-          {session && (
-            <div className="hidden items-center gap-2 text-xs text-muted-foreground lg:flex">
-              <span title={`Remembered on this device until ${formatDate(new Date(session.expiresAt).toISOString())}`}>ID {maskStudentId(session.studentId)}</span>
-              <Button variant="ghost" size="icon" onClick={signOut} title="Forget my student ID on this device" aria-label="Forget student ID">
-                <LogOut />
-              </Button>
-            </div>
-          )}
         </div>
       </header>
       <main className="flex-1">

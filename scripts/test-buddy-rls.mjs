@@ -80,7 +80,7 @@ try {
   ok(Boolean(dupEmail.error), 'second account with the same email is rejected', dupEmail.error?.message)
 
   // --- Anonymous access ---------------------------------------------------------------------------
-  for (const t of ['student_profiles', 'student_private', 'research_interests', 'content_reports']) {
+  for (const t of ['student_profiles', 'student_private', 'content_reports']) {
     ok(denied(await anon.from(t).select('*').limit(1)), `anonymous cannot read ${t}`)
   }
   ok(!(await anon.rpc('search_research_posts', {})).error, 'anonymous can search public posts')
@@ -127,7 +127,17 @@ try {
   ok(Boolean((await B.client.from('research_interests').insert({ post_id: pid })).error), 'duplicate interest is rejected')
   ok(Boolean((await A.client.from('research_interests').insert({ post_id: pid })).error), 'author cannot express interest in own post')
   ok((await A.client.from('research_interests').select('*').eq('post_id', pid)).data?.length === 1, 'post author sees who is interested')
-  ok(denied(await C.client.from('research_interests').select('*').eq('post_id', pid)), 'other students cannot see who is interested')
+  ok((await C.client.from('research_interests').select('*').eq('post_id', pid)).data?.length === 1, 'other students see who is interested')
+  ok((await anon.from('research_interests').select('*').eq('post_id', pid)).data?.length === 1, 'anonymous visitors see who is interested')
+  ok((await anon.from('student_profiles').select('full_name, research_interests, technical_skills').eq('id', B.id)).data?.length === 1, 'anonymous sees interested student name and skills')
+  const iid = (await admin.from('research_interests').select('id').eq('post_id', pid).eq('student_id', B.id).single()).data.id
+  const ir1 = await A.client.from('research_interest_replies').insert({ interest_id: iid, content: 'Great, can you share past work?' }).select().single()
+  ok(!ir1.error, 'post author can reply in an interest thread', ir1.error?.message)
+  ok(!(await B.client.from('research_interest_replies').insert({ interest_id: iid, content: 'Sure, here is my GitHub.' })).error, 'interested student can reply in their thread')
+  ok(Boolean((await C.client.from('research_interest_replies').insert({ interest_id: iid, content: 'Can I join too?' })).error), 'other students cannot reply in an interest thread')
+  ok(Boolean((await anon.from('research_interest_replies').insert({ interest_id: iid, content: 'anon reply' })).error), 'anonymous cannot reply in an interest thread')
+  ok((await anon.from('research_interest_replies').select('id').eq('interest_id', iid)).data?.length === 2, 'interest threads are public')
+  ok(denied(await C.client.from('research_interest_replies').update({ content: 'edited by C' }).eq('id', ir1.data.id).select()), 'cannot edit another student’s reply')
   ok((await admin.from('research_posts').select('interest_count').eq('id', pid).single()).data.interest_count === 1, 'interest count updated')
 
   // --- Comments -----------------------------------------------------------------------------------
