@@ -141,9 +141,8 @@ function StudentIdStep() {
 
 function CompleteRegistrationForm() {
   const { session, refreshProfile } = useBuddyAuth()
-  const { session: student } = useStudent()
   const meta = (session?.user.user_metadata ?? {}) as { full_name?: string; name?: string }
-  const [form, setForm] = useState({ fullName: meta.full_name ?? meta.name ?? '', studentId: student?.studentId ?? '', department: '', level: '' })
+  const [form, setForm] = useState({ fullName: meta.full_name ?? meta.name ?? '', studentId: '', department: '', level: '' })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
