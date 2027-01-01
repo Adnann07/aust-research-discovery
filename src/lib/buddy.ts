@@ -285,11 +285,6 @@ export async function unlockModeration(password: string): Promise<boolean> {
   return Boolean(check(await db().rpc('unlock_moderation', { password })))
 }
 
-/** Rotates the shared admin password used to unlock moderation. Returns false when the current one is wrong. */
-export async function changeAdminPassword(current: string, next: string): Promise<boolean> {
-  return Boolean(check(await db().rpc('change_admin_password', { current_password: current, new_password: next })))
-}
-
 const RETURN_KEY = 'rb-return-to'
 
 /** Starts Google sign-in; Google shows its own account page, so this site never handles a password. */
