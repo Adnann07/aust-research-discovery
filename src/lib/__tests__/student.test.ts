@@ -43,6 +43,13 @@ describe('student identification', () => {
     clearSession(s)
     expect(getSession(10 * 86_400_000, s)).toBeNull()
   })
+  it('remembers visitors without an ID', () => {
+    const s = new MemStorage() as unknown as Storage
+    saveSession(null, false, 0, s)
+    expect(getSession(1000, s)).toMatchObject({ studentId: null, tracked: false })
+    s.setItem('aust-rd-student', JSON.stringify({ studentId: 'abc', registeredAt: 0, expiresAt: 10_000, tracked: false }))
+    expect(getSession(1000, s)).toBeNull()
+  })
   it('discards corrupted storage', () => {
     const s = new MemStorage() as unknown as Storage
     s.setItem('aust-rd-student', '{bad')

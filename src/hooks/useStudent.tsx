@@ -4,6 +4,7 @@ import { clearSession, getSession, registerStudent, saveSession, type StudentSes
 interface Ctx {
   session: StudentSession | null
   register: (id: string) => Promise<void>
+  continueAsVisitor: () => void
   signOut: () => void
 }
 
@@ -20,11 +21,12 @@ export function StudentProvider({ children }: { children: ReactNode }) {
     const tracked = await registerStudent(id)
     setSession(saveSession(id, tracked))
   }, [])
+  const continueAsVisitor = useCallback(() => setSession(saveSession(null, false)), [])
   const signOut = useCallback(() => {
     clearSession()
     setSession(null)
   }, [])
-  return <StudentContext.Provider value={{ session, register, signOut }}>{children}</StudentContext.Provider>
+  return <StudentContext.Provider value={{ session, register, continueAsVisitor, signOut }}>{children}</StudentContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
