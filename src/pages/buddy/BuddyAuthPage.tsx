@@ -25,7 +25,7 @@ export function BuddyAuthPage() {
   const { configured, loading, session, googleVerified, verified, profile, signOut } = useBuddyAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const from = safeBuddyReturnPath((location.state as { from?: string } | null)?.from ?? pendingReturnPath())
+  const [from] = useState(() => safeBuddyReturnPath((location.state as { from?: string } | null)?.from ?? pendingReturnPath()))
   const [oauthError] = useState(() => oauthErrorFrom(location.search, location.hash))
 
   useEffect(() => {
@@ -33,12 +33,13 @@ export function BuddyAuthPage() {
     if (oauthError) navigate(location.pathname, { replace: true, state: location.state })
   }, [oauthError, navigate, location.pathname, location.state])
 
+  useEffect(() => {
+    if (verified) clearReturnPath()
+  }, [verified])
+
   if (!configured) return <div className="container max-w-lg py-8"><Notice kind="error">Research Buddy is not configured on this deployment.</Notice></div>
   if (loading) return <Spinner />
-  if (verified) {
-    clearReturnPath()
-    return <Navigate to={from} replace />
-  }
+  if (verified) return <Navigate to={from} replace />
 
   const needsGoogle = !session || !googleVerified
   return (
@@ -71,6 +72,12 @@ export function BuddyAuthPage() {
       <Card>
         <CardContent className="pt-6">
           {needsGoogle ? <GoogleSignIn from={from} /> : !profile ? <CompleteRegistrationForm /> : null}
+          {session && googleVerified && (
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Signed in as {session.user.email}.{' '}
+              <button type="button" className="underline" onClick={() => void signOut()}>Sign out</button>
+            </p>
+          )}
         </CardContent>
       </Card>
       <p className="text-center text-xs text-muted-foreground">
