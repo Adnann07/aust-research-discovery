@@ -148,7 +148,7 @@ function CompleteRegistrationForm() {
         <Input id="rb-name" autoComplete="name" value={form.fullName} onChange={set('fullName')} maxLength={120} />
       </Field>
       <Field id="rb-sid" label="AUST student ID" error={errors.studentId} hint="Kept private. One ID can be linked to only one account.">
-        <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" maxLength={19} />
+        <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" />
       </Field>
       <Field id="rb-dept" label="Department" error={errors.department}>
         <Select id="rb-dept" value={form.department} onChange={set('department')}>

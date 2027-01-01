@@ -47,7 +47,6 @@ export function StudentGate({ children }: { children: ReactNode }) {
                 inputMode="numeric"
                 autoComplete="off"
                 placeholder="e.g. 200104123"
-                maxLength={19}
                 value={value}
                 onChange={(e) => {
                   setValue(e.target.value)
