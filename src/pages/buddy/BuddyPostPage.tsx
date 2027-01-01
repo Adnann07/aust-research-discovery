@@ -345,7 +345,7 @@ function Comments({ post, comments, uid, canModerate, closed, onChange }: {
         ))}
         {error && <Notice kind="error">{error}</Notice>}
         {!uid ? (
-          <p className="text-sm text-muted-foreground"><Link className="text-primary underline" to="/buddy/auth" state={{ from: `/buddy/posts/${post.id}` }}>Sign in</Link> with your AUST email to join the discussion.</p>
+          <p className="text-sm text-muted-foreground"><Link className="text-primary underline" to="/buddy/auth" state={{ from: `/buddy/posts/${post.id}` }}>Sign in</Link> with your AUST Google account to join the discussion.</p>
         ) : closed ? (
           <p className="text-sm text-muted-foreground">This post is closed, so new comments are disabled.</p>
         ) : (

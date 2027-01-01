@@ -8,7 +8,7 @@ import { useBuddyAuth } from '@/hooks/useBuddyAuth'
 import { useBuddyCategories } from '@/pages/buddy/BuddyLayout'
 import { deleteCategory, listCategories, listReports, lockModeration, saveCategory, setReportStatus, unlockModeration, type Category, type Report } from '@/lib/buddy'
 import { formatDate } from '@/lib/utils'
-import { ChangePasswordCard } from '@/components/buddy/ChangePasswordCard'
+import { AdminPasswordCard } from '@/components/buddy/AdminPasswordCard'
 
 export function BuddyModerationPage() {
   const { profile, modUnlocked, refreshModeration } = useBuddyAuth()
@@ -52,7 +52,7 @@ export function BuddyModerationPage() {
           <form className="space-y-3" onSubmit={unlock}>
             <p className="text-sm text-muted-foreground">Enter the admin password to manage reports, categories and removals. Access lasts 8 hours on this account.</p>
             {error && <Notice kind="error">{error}</Notice>}
-            <Input type="password" autoComplete="current-password" aria-label="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Admin password" />
+            <Input type="password" autoComplete="off" aria-label="Admin password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Admin password" />
             <Button type="submit" disabled={!password || unlocking}>{unlocking ? 'Checking…' : 'Unlock'}</Button>
           </form>
         </CardContent>
@@ -118,7 +118,7 @@ export function BuddyModerationPage() {
           </ul>
         </CardContent>
       </Card>
-      <ChangePasswordCard />
+      <AdminPasswordCard />
     </div>
   )
 }
