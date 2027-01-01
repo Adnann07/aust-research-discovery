@@ -171,13 +171,14 @@ language plpgsql stable security definer set search_path = public as
 $$
 declare
   q text := nullif(trim(coalesce(search, '')), '');
+  qd text := regexp_replace(coalesce(q, ''), '[\s.\-_/]', '', 'g');
 begin
   if not public.is_moderator() then raise exception 'Moderators only.' using errcode = '42501'; end if;
   return query
     select p.id, p.full_name, p.department, s.institutional_email, s.student_id, p.is_moderator, p.is_suspended,
       public.buddy_is_banned(s.institutional_email, s.student_id), public.buddy_is_super_admin_user(p.id), p.created_at
     from public.student_profiles p join public.student_private s on s.id = p.id
-    where q is null or p.full_name ilike '%' || q || '%' or s.institutional_email ilike '%' || q || '%' or s.student_id like '%' || q || '%'
+    where q is null or p.full_name ilike '%' || q || '%' or s.institutional_email ilike '%' || q || '%' or (qd ~ '^[0-9]+$' and (s.student_id like '%' || qd || '%' or (length(qd) >= 9 and right(s.student_id, 9) = right(qd, 9))))
     order by p.is_moderator desc, p.created_at desc
     limit 50;
 end
