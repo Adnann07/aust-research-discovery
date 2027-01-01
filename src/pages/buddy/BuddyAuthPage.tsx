@@ -31,9 +31,14 @@ export function BuddyAuthPage() {
         <Users className="mx-auto h-10 w-10 text-primary" />
         <h1 className="mt-2 text-2xl font-bold">Research Buddy Network</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Register with your AUST email to post ideas, comment and find research partners. All discussion happens in public comment threads.
+          Register with your AUST email address to post ideas, comment and find research partners. All discussion happens in public comment threads.
         </p>
       </div>
+
+      <Notice kind="info">
+        This is an independent student project, not an official AUST login, and it is not affiliated with AUST. Your AUST email address is only
+        used to check that you are a student. <strong>Create a new password for this site. Do not use your AUST email or portal password.</strong>
+      </Notice>
 
       {session && !profile && (
         <Notice kind="error">
@@ -111,7 +116,7 @@ function RegisterForm() {
       <Field id="rb-sid" label="AUST student ID" error={errors.studentId} hint="Kept private. One ID can be linked to only one account.">
         <Input id="rb-sid" inputMode="numeric" value={form.studentId} onChange={set('studentId')} placeholder="e.g. 200104123" maxLength={20} />
       </Field>
-      <Field id="rb-email" label="AUST email" error={errors.email}>
+      <Field id="rb-email" label="AUST email address" error={errors.email} hint="We never ask for or access your AUST mailbox.">
         <Input id="rb-email" type="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
       </Field>
       <Field id="rb-dept" label="Department" error={errors.department}>
@@ -123,7 +128,7 @@ function RegisterForm() {
       <Field id="rb-level" label="Academic year / level (optional)">
         <Input id="rb-level" value={form.level} onChange={set('level')} placeholder="e.g. 3rd year, 2nd semester" maxLength={60} />
       </Field>
-      <Field id="rb-pw" label="Password" error={errors.password} hint={`At least ${MIN_PASSWORD} characters.`}>
+      <Field id="rb-pw" label="New password for this site" error={errors.password} hint={`At least ${MIN_PASSWORD} characters. Do not reuse your AUST email password.`}>
         <Input id="rb-pw" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} />
       </Field>
       <Field id="rb-pw2" label="Confirm password" error={errors.confirm}>
@@ -163,10 +168,10 @@ function SignInForm() {
   }
   return (
     <form onSubmit={submit} className="mt-4 space-y-3" noValidate>
-      <Field id="rb-signin-email" label="AUST email">
+      <Field id="rb-signin-email" label="AUST email address">
         <Input id="rb-signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${BUDDY_EMAIL_DOMAIN}`} />
       </Field>
-      <Field id="rb-signin-pw" label="Password">
+      <Field id="rb-signin-pw" label="Research Buddy password" hint="The password you created on this site, not your AUST email password.">
         <Input id="rb-signin-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       {error && <Notice kind="error">{error}</Notice>}
