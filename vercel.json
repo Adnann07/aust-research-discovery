@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!data/|assets/|api/).*)",
+      "source": "/((?!data/|assets/|api/|_vercel/).*)",
       "destination": "/index.html"
     }
   ],
