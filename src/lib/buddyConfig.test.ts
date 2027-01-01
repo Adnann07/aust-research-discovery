@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBuddyGoogleVerified, normalizeBuddyStudentId, normalizeInstitutionalEmail, safeBuddyReturnPath, splitList } from './buddyConfig'
+import { isBuddyGoogleVerified, normalizeBuddyStudentId, normalizeInstitutionalEmail, safeBuddyReturnPath, sessionUsedOAuth, splitList } from './buddyConfig'
 
 describe('normalizeInstitutionalEmail', () => {
   it('accepts the exact configured domain, case-insensitively', () => {
@@ -54,4 +54,18 @@ describe('isBuddyGoogleVerified', () => {
 describe('safeBuddyReturnPath', () => {
   it.each(['/buddy', '/buddy/new', '/buddy/posts/1?x=1'])('keeps %s', (p) => expect(safeBuddyReturnPath(p)).toBe(p))
   it.each(['https://evil.com', '//evil.com', '/buddyx', '/admin', null, 42])('replaces %s', (p) => expect(safeBuddyReturnPath(p)).toBe('/buddy'))
+})
+
+describe('sessionUsedOAuth', () => {
+  const token = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`
+  it('accepts sessions created by OAuth', () => {
+    expect(sessionUsedOAuth(token({ amr: [{ method: 'oauth', timestamp: 1 }] }))).toBe(true)
+  })
+  it('rejects password, OTP and malformed tokens', () => {
+    expect(sessionUsedOAuth(token({ amr: [{ method: 'password', timestamp: 1 }] }))).toBe(false)
+    expect(sessionUsedOAuth(token({ amr: [{ method: 'otp', timestamp: 1 }] }))).toBe(false)
+    expect(sessionUsedOAuth(token({}))).toBe(false)
+    expect(sessionUsedOAuth('not-a-jwt')).toBe(false)
+    expect(sessionUsedOAuth(null)).toBe(false)
+  })
 })

@@ -81,3 +81,15 @@ export function isBuddyGoogleVerified(user: Pick<User, 'email' | 'identities' | 
 export function safeBuddyReturnPath(path: unknown): string {
   return typeof path === 'string' && /^\/buddy(?:[/?#]|$)/.test(path) ? path : '/buddy'
 }
+
+/** True when the access token's `amr` claim shows this session was created by an OAuth (Google) sign-in. */
+export function sessionUsedOAuth(accessToken: string | null | undefined): boolean {
+  try {
+    const part = accessToken?.split('.')[1]
+    if (!part) return false
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')))
+    return Array.isArray(claims.amr) && claims.amr.some((m: { method?: string }) => m?.method === 'oauth')
+  } catch {
+    return false
+  }
+}

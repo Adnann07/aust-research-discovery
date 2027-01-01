@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { moderationUnlocked, type StudentProfile } from '@/lib/buddy'
-import { isBuddyGoogleVerified } from '@/lib/buddyConfig'
+import { isBuddyGoogleVerified, sessionUsedOAuth } from '@/lib/buddyConfig'
 
 interface BuddyAuthValue {
   configured: boolean
@@ -59,7 +59,9 @@ export function BuddyAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadProfile])
 
-  const googleVerified = isBuddyGoogleVerified(session?.user)
+  const googleVerified =
+    isBuddyGoogleVerified(session?.user) &&
+    (session?.user.app_metadata?.buddy_admin_verified === true || sessionUsedOAuth(session?.access_token))
   const value: BuddyAuthValue = {
     configured: Boolean(supabase),
     loading,

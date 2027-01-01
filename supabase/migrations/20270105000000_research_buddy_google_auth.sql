@@ -65,6 +65,19 @@ $$
 $$;
 revoke execute on function public.buddy_google_verified(uuid) from public, anon, authenticated;
 
+-- Linking Google must not upgrade sessions that signed in with a password before the mailbox owner proved ownership,
+-- so the current session itself has to come from Google (JWT amr), except for service-role-verified test accounts.
+create or replace function public.buddy_session_is_google() returns boolean
+language sql stable security definer set search_path = public, auth as
+$$
+  select coalesce(auth.jwt() -> 'amr', '[]'::jsonb) @> '[{"method": "oauth"}]'::jsonb
+    or exists (
+      select 1 from auth.users u
+      where u.id = auth.uid() and coalesce(u.raw_app_meta_data ->> 'buddy_admin_verified', 'false') = 'true'
+    )
+$$;
+revoke execute on function public.buddy_session_is_google() from public, anon, authenticated;
+
 -- Membership now also needs the Google check, so accounts created with an unconfirmed email + password get no access
 -- until the owner signs in with the matching Google account.
 create or replace function public.is_verified_member() returns boolean
@@ -76,9 +89,17 @@ $$
     join auth.users u on u.id = p.id
     where p.id = auth.uid() and not p.is_suspended and u.email_confirmed_at is not null
       and lower(u.email) = s.institutional_email
-      and public.buddy_google_verified(p.id)
+      and public.buddy_google_verified(p.id) and public.buddy_session_is_google()
   )
 $$;
+
+-- Moderation unlocks made from a password session must stop working too.
+create or replace function public.is_moderator() returns boolean
+language sql stable security definer set search_path = public as
+$$ select public.is_verified_member() and exists (
+    select 1 from public.student_profiles p join public.moderator_unlocks u on u.id = p.id
+    where p.id = auth.uid() and p.is_moderator and not p.is_suspended and u.unlocked_until > now()
+  ) $$;
 
 -- Google accounts have no student details yet; the signed-in user supplies them once.
 create or replace function public.complete_buddy_registration(
@@ -94,7 +115,7 @@ declare
   dept text := trim(coalesce(department, ''));
   lvl text := nullif(trim(coalesce(academic_level, '')), '');
 begin
-  if uid is null or not public.buddy_google_verified(uid) then
+  if uid is null or not public.buddy_google_verified(uid) or not public.buddy_session_is_google() then
     raise exception '%', public.buddy_unauthorized_message() using errcode = 'P0001';
   end if;
   select lower(u.email) into email from auth.users u where u.id = uid;
