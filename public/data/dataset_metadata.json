@@ -1,6 +1,6 @@
 {
- "last_successful_sync": "2026-12-31T21:14:06+00:00",
- "last_attempted_sync": "2026-12-31T20:51:08+00:00",
+ "last_successful_sync": "2027-01-02T01:21:37+00:00",
+ "last_attempted_sync": "2027-01-02T01:08:31+00:00",
  "status": "success",
  "counts": {
   "faculty": 446,
@@ -11,26 +11,26 @@
   "departments_total": 9,
   "research_keywords": 119,
   "faculty_with_openalex": 294,
-  "publications_official": 4427,
-  "publications_external": 886,
+  "publications_official": 4428,
+  "publications_external": 885,
   "publications_manual": 0
  },
  "changes": {
-  "new_records": 6,
-  "modified_records": 35,
-  "removed_records": 9,
+  "new_records": 0,
+  "modified_records": 7,
+  "removed_records": 0,
   "detail": {
    "faculty": {
     "added": 0,
-    "modified": 11,
-    "removed": 3,
-    "unchanged": 435
+    "modified": 4,
+    "removed": 0,
+    "unchanged": 442
    },
    "publications": {
-    "added": 6,
-    "modified": 24,
-    "removed": 6,
-    "unchanged": 5283
+    "added": 0,
+    "modified": 3,
+    "removed": 0,
+    "unchanged": 5310
    },
    "projects": {
     "added": 0,
@@ -60,7 +60,7 @@
    "requests": 47,
    "author_matches": 294,
    "works": 4029,
-   "profile_pubs_enriched": 2520,
+   "profile_pubs_enriched": 2523,
    "error": null
   },
   "crossref": {
